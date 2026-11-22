@@ -965,7 +965,7 @@
 
 /* ---------- ৫. অফিসিয়াল প্রিন্ট ফরম্যাট ---------- */
 @media print {
-  @page { size: A4 portrait; margin: 12mm 12mm 14mm; }
+  @page { size: A4 portrait; margin: 0.5in; }
 
   html, body { font-family: 'Noto Sans Bengali', 'Kalpurush', Arial, sans-serif !important; color: #000 !important; }
 
@@ -1034,3 +1034,32 @@
   box-shadow: 0 8px 28px rgba(0,0,0,0.3);
 }
 @media print { .modal-overlay { display: none !important; } }
+
+
+/* ===== লেনদেন ফরমের নিচের ডানপাশে সর্বমোট ও মাধ্যম বক্স ===== */
+.txn-summary { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.txn-summary-row { display: flex; align-items: center; gap: 10px; }
+.txn-summary-row label { font-weight: 700; color: var(--navy); white-space: nowrap; margin: 0; }
+.txn-summary-box { width: 240px; max-width: 60vw; }
+.txn-summary-box[readonly] { background: #f3f6fa; font-weight: 700; color: var(--success); text-align: right; }
+.serial-cell { text-align: center; font-weight: 600; color: var(--navy); }
+
+
+/* ===== স্টীকার ===== */
+.stk-thumb { max-width: 90px; max-height: 90px; border: 1px solid #ccc; border-radius: 4px; cursor: pointer; background: #fff; display: block; }
+
+
+/* ===== প্রিন্ট: "@Am Shahed" ফুটার — আসল পেজ-ফুটার (প্রতি পৃষ্ঠার নিচের ০.৫ ইঞ্চি মার্জিনে, ডানপাশে) ===== */
+@media print {
+  .print-footer { display: none !important; }
+  @page {
+    @bottom-right {
+      content: "@Am Shahed : 01605721296";
+      font-size: 9px;
+      color: #000;
+      text-align: right;
+      vertical-align: middle;
+      font-family: 'Noto Sans Bengali', 'Kalpurush', Arial, sans-serif;
+    }
+  }
+}

@@ -31,7 +31,13 @@ const SHEET_NAMES = {
   PRAKASHONA_TALIKA: 'PrakashonaTalika',
   WARD_SHAKHA: 'WardShakha',
   UNIT: 'Unit',
-  BOI: 'Boi'
+  BOI: 'Boi',
+  ZAKAT_AY: 'ZakatAy',
+  ZAKAT_BYAY: 'ZakatByay',
+  MANOBIK_SOHAYOTA: 'ManobikSohayota',
+  BAYULMAL_BYAY: 'BaitulmalByay',
+  BISHESH_AY: 'BisheshAy',
+  STICKER: 'Sticker'
 };
 
 const BN_MONTHS = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
@@ -1346,6 +1352,26 @@ function saveAnnannoAyEntries(entries) {
   }
 }
 
+/** অন্যান্য আয় - একটি এন্ট্রি মুছে ফেলা */
+function deleteAnnannoAy(id) {
+  try {
+    const sheet = getOrCreateSheet_(SHEET_NAMES.ANNANNO_AY, ANNANNO_AY_HEADERS);
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return { success: false, error: 'কোনো তথ্য নেই' };
+    const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    for (let i = 0; i < ids.length; i++) {
+      if (String(ids[i][0]) === String(id)) {
+        sheet.deleteRow(i + 2);
+        SpreadsheetApp.flush();
+        return { success: true, message: 'আয়ের এন্ট্রি মুছে ফেলা হয়েছে' };
+      }
+    }
+    return { success: false, error: 'এন্ট্রি খুঁজে পাওয়া যায়নি' };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+}
+
 // ================== বায়তুলমাল: ব্যয় ফরম ==================
 const BYAY_HEADERS = ['আইডি', 'ভাউচার নং', 'তারিখ', 'খাত', 'ক্রম', 'বিবরণ', 'পরিমাণ', 'তৈরির সময়'];
 
@@ -1433,6 +1459,199 @@ function deleteByay(id) {
       }
     }
     return { success: false, error: 'ভাউচার খুঁজে পাওয়া যায়নি' };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+}
+
+// ================== যাকাত আয় / যাকাত ব্যয় / মানবিক সহায়তা ==================
+// প্রতিটি রো = একটি রশিদ/ভাউচার; আইটেমগুলো JSON আকারে সংরক্ষিত
+function txnHeaders_(noLabel) {
+  return ['আইডি', noLabel, 'তারিখ', 'আইটেম (JSON)', 'সর্বমোট', 'মাধ্যম', 'তৈরির সময়', 'হালনাগাদের সময়'];
+}
+
+function txnNext_(sheetName, headers, prefix) {
+  const sheet = getOrCreateSheet_(sheetName, headers);
+  const lastRow = sheet.getLastRow();
+  let maxNum = 0;
+  if (lastRow >= 2) {
+    sheet.getRange(2, 2, lastRow - 1, 1).getValues().forEach(function (r) {
+      const m = String(r[0]).match(/(\d+)\s*$/);
+      if (m) { const n = parseInt(m[1], 10); if (n < 100000 && n > maxNum) maxNum = n; }
+    });
+  }
+  return prefix + '-' + ('0000' + (maxNum + 1)).slice(-4);
+}
+
+function txnList_(sheetName, headers) {
+  try {
+    const sheet = getOrCreateSheet_(sheetName, headers);
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return { success: true, data: [] };
+    const rows = sheet.getRange(2, 1, lastRow - 1, headers.length).getValues();
+    const data = rows.filter(function (r) { return r[0]; }).map(function (r) {
+      let items = [];
+      try { items = JSON.parse(r[3] || '[]'); } catch (e) { items = []; }
+      return { id: r[0], no: r[1], date: formatDateValue_(r[2]), items: items, total: r[4], medium: r[5] };
+    }).reverse();
+    return { success: true, data: data };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+}
+
+function txnSave_(sheetName, headers, prefix, fd) {
+  try {
+    const sheet = getOrCreateSheet_(sheetName, headers);
+    const itemsJson = JSON.stringify(fd.items || []);
+    const rowData = [fd.date || '', itemsJson, parseFloat(fd.total) || 0, fd.medium || ''];
+    if (fd.id) {
+      const lastRow = sheet.getLastRow();
+      if (lastRow >= 2) {
+        const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+        for (let i = 0; i < ids.length; i++) {
+          if (String(ids[i][0]) === String(fd.id)) {
+            sheet.getRange(i + 2, 3, 1, 4).setValues([rowData]);
+            sheet.getRange(i + 2, 8).setValue(new Date());
+            SpreadsheetApp.flush();
+            return { success: true, message: 'তথ্য আপডেট করা হয়েছে', id: fd.id };
+          }
+        }
+      }
+      return { success: false, error: 'এন্ট্রি খুঁজে পাওয়া যায়নি' };
+    }
+    const no = txnNext_(sheetName, headers, prefix);
+    const newId = prefix + new Date().getTime() + Math.floor(Math.random() * 1000);
+    sheet.appendRow([newId, no].concat(rowData, [new Date(), new Date()]));
+    SpreadsheetApp.flush();
+    return { success: true, message: 'সংরক্ষণ করা হয়েছে', id: newId, no: no };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+}
+
+function txnDelete_(sheetName, headers, id) {
+  try {
+    const sheet = getOrCreateSheet_(sheetName, headers);
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return { success: false, error: 'কোনো তথ্য নেই' };
+    const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    for (let i = 0; i < ids.length; i++) {
+      if (String(ids[i][0]) === String(id)) {
+        sheet.deleteRow(i + 2);
+        SpreadsheetApp.flush();
+        return { success: true, message: 'মুছে ফেলা হয়েছে' };
+      }
+    }
+    return { success: false, error: 'এন্ট্রি খুঁজে পাওয়া যায়নি' };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+}
+
+const ZAKAT_AY_HEADERS = txnHeaders_('রশিদ নং');
+const ZAKAT_BYAY_HEADERS = txnHeaders_('ভাউচার নং');
+const MANOBIK_HEADERS = txnHeaders_('ভাউচার নং');
+const BAYULMAL_BYAY_HEADERS = txnHeaders_('ভাউচার নং');
+const BISHESH_AY_HEADERS = txnHeaders_('রশিদ নং');
+
+function getZakatAyList() { return txnList_(SHEET_NAMES.ZAKAT_AY, ZAKAT_AY_HEADERS); }
+function getNextZakatAyNo() { try { return { success: true, no: txnNext_(SHEET_NAMES.ZAKAT_AY, ZAKAT_AY_HEADERS, 'ZR') }; } catch (e) { return { success: false, error: e.message }; } }
+function saveZakatAy(fd) { return txnSave_(SHEET_NAMES.ZAKAT_AY, ZAKAT_AY_HEADERS, 'ZR', fd); }
+function deleteZakatAy(id) { return txnDelete_(SHEET_NAMES.ZAKAT_AY, ZAKAT_AY_HEADERS, id); }
+
+function getZakatByayList() { return txnList_(SHEET_NAMES.ZAKAT_BYAY, ZAKAT_BYAY_HEADERS); }
+function getNextZakatByayNo() { try { return { success: true, no: txnNext_(SHEET_NAMES.ZAKAT_BYAY, ZAKAT_BYAY_HEADERS, 'ZV') }; } catch (e) { return { success: false, error: e.message }; } }
+function saveZakatByay(fd) { return txnSave_(SHEET_NAMES.ZAKAT_BYAY, ZAKAT_BYAY_HEADERS, 'ZV', fd); }
+function deleteZakatByay(id) { return txnDelete_(SHEET_NAMES.ZAKAT_BYAY, ZAKAT_BYAY_HEADERS, id); }
+
+function getManobikList() { return txnList_(SHEET_NAMES.MANOBIK_SOHAYOTA, MANOBIK_HEADERS); }
+function getNextManobikNo() { try { return { success: true, no: txnNext_(SHEET_NAMES.MANOBIK_SOHAYOTA, MANOBIK_HEADERS, 'MS') }; } catch (e) { return { success: false, error: e.message }; } }
+function saveManobik(fd) { return txnSave_(SHEET_NAMES.MANOBIK_SOHAYOTA, MANOBIK_HEADERS, 'MS', fd); }
+function deleteManobik(id) { return txnDelete_(SHEET_NAMES.MANOBIK_SOHAYOTA, MANOBIK_HEADERS, id); }
+
+// বায়তুলমাল: ব্যয় (একাধিক আইটেমসহ ভাউচার) ও বিশেষ আয় (একাধিক আইটেমসহ রশিদ)
+// দ্রষ্টব্য: পুরনো 'Byay' ও 'AnnannoAy' শিট অপরিবর্তিত থাকে; নতুন ডাটা নতুন শিটে জমা হয়
+function getBayulmalByayList() { return txnList_(SHEET_NAMES.BAYULMAL_BYAY, BAYULMAL_BYAY_HEADERS); }
+function getNextBayulmalByayNo() { try { return { success: true, no: txnNext_(SHEET_NAMES.BAYULMAL_BYAY, BAYULMAL_BYAY_HEADERS, 'BV') }; } catch (e) { return { success: false, error: e.message }; } }
+function saveBayulmalByay(fd) { return txnSave_(SHEET_NAMES.BAYULMAL_BYAY, BAYULMAL_BYAY_HEADERS, 'BV', fd); }
+function deleteBayulmalByay(id) { return txnDelete_(SHEET_NAMES.BAYULMAL_BYAY, BAYULMAL_BYAY_HEADERS, id); }
+
+function getBisheshAyList() { return txnList_(SHEET_NAMES.BISHESH_AY, BISHESH_AY_HEADERS); }
+function getNextBisheshAyNo() { try { return { success: true, no: txnNext_(SHEET_NAMES.BISHESH_AY, BISHESH_AY_HEADERS, 'BR') }; } catch (e) { return { success: false, error: e.message }; } }
+function saveBisheshAy(fd) { return txnSave_(SHEET_NAMES.BISHESH_AY, BISHESH_AY_HEADERS, 'BR', fd); }
+function deleteBisheshAy(id) { return txnDelete_(SHEET_NAMES.BISHESH_AY, BISHESH_AY_HEADERS, id); }
+
+// ================== স্টীকার ==================
+// ছবি (PNG) ব্রাউজারে এই তথ্য থেকেই তৈরি হয়; শিটে শুধু তথ্য জমা থাকে
+const STICKER_HEADERS = ['আইডি', 'কর্মসূচির নাম', 'ডেলিগেট', 'তারিখ', 'দিন', 'সময়', 'স্থান', 'প্রস্থ (ইঞ্চি)', 'উচ্চতা (ইঞ্চি)', 'তৈরির সময়', 'হালনাগাদের সময়'];
+
+function getStickerList() {
+  try {
+    const sheet = getOrCreateSheet_(SHEET_NAMES.STICKER, STICKER_HEADERS);
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return { success: true, data: [] };
+    const rows = sheet.getRange(2, 1, lastRow - 1, STICKER_HEADERS.length).getValues();
+    const data = rows.filter(function (r) { return r[0]; }).map(function (r) {
+      let time = r[5];
+      if (Object.prototype.toString.call(time) === '[object Date]') time = Utilities.formatDate(time, Session.getScriptTimeZone(), 'HH:mm');
+      return { id: r[0], title: r[1], delegate: r[2], date: formatDateValue_(r[3]), day: r[4], time: String(time || ''), venue: r[6], width: r[7], height: r[8] };
+    }).reverse();
+    return { success: true, data: data };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+}
+
+function saveSticker(fd) {
+  try {
+    const sheet = getOrCreateSheet_(SHEET_NAMES.STICKER, STICKER_HEADERS);
+    const w = Math.min(20, Math.max(1, parseFloat(fd.width) || 4));
+    const h = Math.min(20, Math.max(1, parseFloat(fd.height) || 4));
+    const core = [fd.title || '', fd.delegate || '', fd.date || '', fd.day || '', fd.time || '', fd.venue || '', w, h];
+    if (fd.id) {
+      const lastRow = sheet.getLastRow();
+      if (lastRow >= 2) {
+        const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+        for (let i = 0; i < ids.length; i++) {
+          if (String(ids[i][0]) === String(fd.id)) {
+            const rng = sheet.getRange(i + 2, 2, 1, 8);
+            rng.setNumberFormat('@');
+            rng.setValues([core]);
+            sheet.getRange(i + 2, 11).setValue(new Date());
+            SpreadsheetApp.flush();
+            return { success: true, message: 'স্টীকার আপডেট করা হয়েছে', id: fd.id };
+          }
+        }
+      }
+      return { success: false, error: 'স্টীকার খুঁজে পাওয়া যায়নি' };
+    }
+    const newId = 'ST' + new Date().getTime() + Math.floor(Math.random() * 1000);
+    const row = sheet.getLastRow() + 1;
+    // সময় (যেমন 10:30) যেন শিট নিজে সময়-মানে রূপান্তর না করে, তাই টেক্সট ফরম্যাট
+    sheet.getRange(row, 2, 1, 8).setNumberFormat('@');
+    sheet.getRange(row, 1, 1, STICKER_HEADERS.length).setValues([[newId].concat(core, [new Date(), new Date()])]);
+    SpreadsheetApp.flush();
+    return { success: true, message: 'স্টীকার সংরক্ষণ করা হয়েছে', id: newId };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+}
+
+function deleteSticker(id) {
+  try {
+    const sheet = getOrCreateSheet_(SHEET_NAMES.STICKER, STICKER_HEADERS);
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return { success: false, error: 'কোনো তথ্য নেই' };
+    const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    for (let i = 0; i < ids.length; i++) {
+      if (String(ids[i][0]) === String(id)) {
+        sheet.deleteRow(i + 2);
+        SpreadsheetApp.flush();
+        return { success: true, message: 'স্টীকার মুছে ফেলা হয়েছে' };
+      }
+    }
+    return { success: false, error: 'স্টীকার খুঁজে পাওয়া যায়নি' };
   } catch (err) {
     return { success: false, error: err.message };
   }
@@ -2166,7 +2385,9 @@ function getPrakashonaBatilList() {
     if (lastRow < 2) return { success: true, data: [] };
     const rows = sheet.getRange(2, 1, lastRow - 1, PRAKASHONA_BATIL_HEADERS.length).getValues();
     const data = rows.filter(function (r) { return r[0]; }).map(function (r) {
-      return { id: r[0], date: formatDateValue_(r[1]), subtotal: r[3] };
+      let items = [];
+      try { items = JSON.parse(r[2] || '[]'); } catch (e) { items = []; }
+      return { id: r[0], date: formatDateValue_(r[1]), items: items, subtotal: r[3] };
     }).reverse();
     return { success: true, data: data };
   } catch (err) {

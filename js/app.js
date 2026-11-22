@@ -17,8 +17,8 @@ document.addEventListener('DOMContentLoaded', function () {
     initUpashakhaEntry();
     initJonoshoktiIncome();
     initUpashakhaIncome();
-    initAnnannoIncome();
-    initByayForm();
+    initTxnModules_();
+    initSticker_();
     initMashikAyByay();
     initMashikAyByayReport();
     initMashikNirbachon();
@@ -120,6 +120,7 @@ document.addEventListener('DOMContentLoaded', function () {
       { toggle: document.getElementById('jonoshoktiToggle'), submenu: document.getElementById('jonoshoktiSubmenu') },
       { toggle: document.getElementById('upashakhaToggle'), submenu: document.getElementById('upashakhaSubmenu') },
       { toggle: document.getElementById('baitulmalToggle'), submenu: document.getElementById('baitulmalSubmenu') },
+      { toggle: document.getElementById('zakatToggle'), submenu: document.getElementById('zakatSubmenu') },
       { toggle: document.getElementById('prakashonaToggle'), submenu: document.getElementById('prakashonaSubmenu') },
       { toggle: document.getElementById('branchExtraToggle'), submenu: document.getElementById('branchExtraSubmenu') }
     ];
@@ -158,14 +159,14 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // ==================== প্রিন্ট (নতুন উইন্ডোতে — মোবাইলে ফাঁকা পেইজ প্রিন্ট হওয়া বাগ ঠিক করার জন্য) ====================
-  var PRINT_WINDOW_CSS = "body{font-family:'Noto Sans Bengali','Kalpurush',Arial,sans-serif;color:#1a1a1a;margin:0;padding:20px;background:#fff;}"
+  var PRINT_WINDOW_CSS = "body{font-family:'Noto Sans Bengali','Kalpurush',Arial,sans-serif;color:#1a1a1a;margin:0;padding:0;background:#fff;}"
     + "h2{color:#0a2456;text-align:center;margin-bottom:4px;}"
     + "h3{text-align:center;margin-top:0;color:#444;font-weight:500;}"
     + ".print-table{width:100%;border-collapse:collapse;margin-top:20px;}"
     + ".print-table td{border:1px solid #333;padding:10px 14px;font-size:14px;}"
     + ".print-table .p-label{font-weight:700;width:200px;}"
     + ".print-table .col-serial{width:50px !important;text-align:center;}"
-    + ".print-footer{text-align:center;margin-top:30px;font-size:12px;color:#555;}"
+    + ".print-footer{display:none;}"
     + "table{border-collapse:collapse;}"
     + ".shop-receipt{width:320px;margin:0 auto;font-family:'Courier New',monospace;color:#000;}"
     + ".shop-receipt .r-header{text-align:center;margin-bottom:10px;}"
@@ -199,11 +200,23 @@ document.addEventListener('DOMContentLoaded', function () {
     + ".off-total{font-size:12px;font-weight:700;margin:8px 0;}"
     + ".off-sign{display:flex;justify-content:space-between;margin-top:56px;font-size:12px;}"
     + ".off-sign div{width:28%;text-align:center;border-top:1px solid #000;padding-top:3px;}"
-    + "@page{margin:12mm;}";
+    + "@page{size:A4;margin:0.5in;}";
 
   // মোবাইল ব্রাউজারে (বিশেষত অ্যাপস স্ক্রিপ্টের ভেতরের iframe থেকে) সরাসরি window.print()
   // কল করলে অনেক সময় প্রিভিউ ঠিক দেখালেও আসল প্রিন্ট আউটপুট ফাঁকা আসে। এড়াতে প্রিন্ট
   // কনটেন্ট আলাদা একটি নতুন উইন্ডো/ট্যাবে খুলে সেখান থেকে প্রিন্ট করা হয়।
+  // "@Am Shahed" লাইনটি পৃষ্ঠার ভেতরের লেখা না হয়ে আসল পেজ-ফুটার (@page margin box) হিসেবে
+  // প্রতি পৃষ্ঠার নিচের মার্জিনে ডানপাশে বসবে — তাই কখনো বাড়তি পৃষ্ঠা তৈরি করবে না।
+  function onePrintFooter_(html) {
+    const re = /<p class="print-footer">([^<]*)<\/p>/g;
+    const m = String(html).match(re);
+    if (!m) return html; // এই প্রিন্টে ফুটার ছিল না — নতুন করে যোগ করা হবে না
+    const text = m[0].replace(/<[^>]+>/g, '').replace(/['"\\]/g, '');
+    return String(html).replace(re, '')
+      + '<style>@page{@bottom-right{content:"' + text + '";font-size:9px;color:#000;text-align:right;vertical-align:middle;'
+      + "font-family:'Noto Sans Bengali','Kalpurush',Arial,sans-serif;}}</style>";
+  }
+
   function printViaWindow(templateId) {
     const src = document.getElementById(templateId);
     if (!src) { return; }
@@ -217,7 +230,7 @@ document.addEventListener('DOMContentLoaded', function () {
     printWin.document.open();
     printWin.document.write(
       '<!DOCTYPE html><html><head><meta charset="utf-8"><title>প্রিন্ট</title>' +
-      '<style>' + PRINT_WINDOW_CSS + '</style></head><body>' + src.innerHTML + '</body></html>'
+      '<style>' + PRINT_WINDOW_CSS + '</style></head><body>' + onePrintFooter_(src.innerHTML) + '</body></html>'
     );
     printWin.document.close();
 
@@ -294,12 +307,17 @@ document.addEventListener('DOMContentLoaded', function () {
     'shura-sodossho': [['ssFormToggleBtn', 'ssFormCard']],
     'sthanantor-form': [['transferNewToggleBtn', 'transferNewWrap']],
     'upashakha-entry': [['uentryFormToggleBtn', 'uentryFormCard']],
-    'byay-form': [['byayFormToggleBtn', 'byayFormCard']],
+    'byay-form': [['byFormToggleBtn', 'byFormCard']],
     'prakashona-talika': [['ptFormToggleBtn', 'ptFormCard']],
     'prakashona-kroy': [['pkFormToggleBtn', 'pkFormCard']],
     'prakashona-bikroy': [['pbFormToggleBtn', 'pbFormCard']],
     'prakashona-bili': [['pdFormToggleBtn', 'pdFormCard']],
-    'prakashona-batil': [['pcFormToggleBtn', 'pcFormCard']]
+    'prakashona-batil': [['pcFormToggleBtn', 'pcFormCard']],
+    'annanno-income': [['biFormToggleBtn', 'biFormCard']],
+    'zakat-ay': [['zaFormToggleBtn', 'zaFormCard']],
+    'zakat-byay': [['zbFormToggleBtn', 'zbFormCard']],
+    'manobik-sohayota': [['msFormToggleBtn', 'msFormCard']],
+    'sticker': [['stkFormToggleBtn', 'stkFormCard']]
   };
   }
 
@@ -373,13 +391,12 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('urepIndResultWrap').style.display = 'none';
         document.getElementById('urepInd-upashakha').value = '';
       },
-      'annanno-income': function () {
-        _oaRows = [{ id: '', date: '', khat: '', serial: '', description: '', amount: '' }];
-        renderOaTable();
-      },
-      'byay-form': function () {
-        resetByayForm();
-      },
+      'annanno-income': function () { _txnEnter_('bi'); },
+      'byay-form': function () { _txnEnter_('by'); },
+      'zakat-ay': function () { _txnEnter_('za'); },
+      'zakat-byay': function () { _txnEnter_('zb'); },
+      'manobik-sohayota': function () { _txnEnter_('ms'); },
+      'sticker': function () { if (_stkApi_) { _stkApi_.reset(); _stkApi_.load(); } },
       'prakashona-talika': function () { resetPtForm_(); refreshTalika_(); },
       'prakashona-kroy': function () { resetPkForm(); loadPkList(); },
       'prakashona-bikroy': function () { resetPbForm(); loadPbList(); },
@@ -2898,338 +2915,685 @@ document.addEventListener('DOMContentLoaded', function () {
     printViaWindow('uiPrintTemplate');
   }
 
-  // ==================== বায়তুলমাল: অন্যান্য আয় ====================
-  let _oaRows = [];
+  // ==================== স্টীকার (PNG তৈরি, তালিকা, শেয়ার) ====================
+  let _stkApi_ = null;
 
-  function initAnnannoIncome() {
-    _oaRows = [{ id: '', date: '', khat: '', serial: '', description: '', amount: '' }];
-    renderOaTable();
-    loadOaList();
+  const STK_DAYS_ = ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার', 'শনিবার'];
+  const STK_MONTHS_ = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
 
-    document.getElementById('oaAddRowBtn').addEventListener('click', function () {
-      _oaRows.push({ id: '', date: '', khat: '', serial: '', description: '', amount: '' });
-      renderOaTable();
-    });
-    document.getElementById('oaSaveBtn').addEventListener('click', function () { submitOaForm('সংরক্ষণ'); });
-    document.getElementById('oaUpdateBtn').addEventListener('click', function () { submitOaForm('আপডেট'); });
-    document.getElementById('oaResetBtn').addEventListener('click', function () {
-      _oaRows = [{ id: '', date: '', khat: '', serial: '', description: '', amount: '' }];
-      renderOaTable();
-    });
-    document.getElementById('oaPrintBtn').addEventListener('click', printOaReceipt);
+  // "dd/MM/yyyy" → Date
+  function stkParseDate_(s) {
+    const p = String(s || '').split('/');
+    if (p.length !== 3) return null;
+    const d = new Date(parseInt(p[2], 10), parseInt(p[1], 10) - 1, parseInt(p[0], 10));
+    return isNaN(d.getTime()) ? null : d;
   }
 
-  function renderOaTable() {
-    const body = document.getElementById('oaItemsBody');
-    body.innerHTML = '';
-    _oaRows.forEach(function (row, idx) {
-      const tr = document.createElement('tr');
-
-      const dateTd = document.createElement('td');
-      dateTd.setAttribute('data-label', 'তারিখ');
-      const dateInput = document.createElement('input');
-      dateInput.type = 'date';
-      dateInput.value = toInputDate(row.date || '');
-      dateInput.addEventListener('input', function () { _oaRows[idx].date = formatDateForSheet(this.value); });
-      dateTd.appendChild(dateInput);
-
-      const khatTd = document.createElement('td');
-      khatTd.setAttribute('data-label', 'আয়ের খাত');
-      const khatInput = document.createElement('input');
-      khatInput.type = 'text';
-      khatInput.placeholder = 'আয়ের খাত';
-      khatInput.value = row.khat || '';
-      khatInput.addEventListener('input', function () { _oaRows[idx].khat = this.value; });
-      khatTd.appendChild(khatInput);
-
-      const serialTd = document.createElement('td');
-      serialTd.setAttribute('data-label', 'ক্রম');
-      const serialInput = document.createElement('input');
-      serialInput.type = 'text';
-      serialInput.placeholder = 'ক্রম';
-      serialInput.value = row.serial || '';
-      serialInput.addEventListener('input', function () { _oaRows[idx].serial = this.value; });
-      serialTd.appendChild(serialInput);
-
-      const descTd = document.createElement('td');
-      descTd.setAttribute('data-label', 'বিবরণ');
-      const descInput = document.createElement('input');
-      descInput.type = 'text';
-      descInput.placeholder = 'বিবরণ';
-      descInput.value = row.description || '';
-      descInput.addEventListener('input', function () { _oaRows[idx].description = this.value; });
-      descTd.appendChild(descInput);
-
-      const amountTd = document.createElement('td');
-      amountTd.setAttribute('data-label', 'পরিমাণ');
-      const amountInput = document.createElement('input');
-      amountInput.type = 'text';
-      amountInput.className = 'amount-input';
-      amountInput.placeholder = 'পরিমাণ';
-      amountInput.value = row.amount || '';
-      amountInput.addEventListener('input', function () { _oaRows[idx].amount = this.value; });
-      amountTd.appendChild(amountInput);
-
-      const actionTd = document.createElement('td');
-      actionTd.setAttribute('data-label', '');
-      const removeBtn = document.createElement('button');
-      removeBtn.type = 'button';
-      removeBtn.className = 'btn btn-danger btn-sm';
-      removeBtn.textContent = '✕';
-      removeBtn.addEventListener('click', function () {
-        _oaRows.splice(idx, 1);
-        if (!_oaRows.length) _oaRows.push({ id: '', date: '', khat: '', serial: '', description: '', amount: '' });
-        renderOaTable();
-      });
-      actionTd.appendChild(removeBtn);
-
-      tr.appendChild(dateTd);
-      tr.appendChild(khatTd);
-      tr.appendChild(serialTd);
-      tr.appendChild(descTd);
-      tr.appendChild(amountTd);
-      tr.appendChild(actionTd);
-      body.appendChild(tr);
-    });
+  function stkDayName_(dateStr) {
+    const d = stkParseDate_(dateStr);
+    return d ? STK_DAYS_[d.getDay()] : '';
   }
 
-  function submitOaForm(actionLabel) {
-    const validRows = _oaRows.filter(function (r) { return r.khat || r.description; });
-    if (!validRows.length) {
-      showToast('অনুগ্রহ করে অন্তত একটি সারি পূরণ করুন', 'error');
-      return;
+  function stkDateBn_(dateStr) {
+    const d = stkParseDate_(dateStr);
+    if (!d) return '';
+    return toBnNumber(d.getDate()) + ' ' + STK_MONTHS_[d.getMonth()] + ' ' + toBnNumber(d.getFullYear());
+  }
+
+  // "HH:mm" → ঘণ্টা পূর্ণ হলে "সকাল ৮.০০ টা", মিনিট থাকলে "সকাল ৮.৩০ মিনিট"
+  function stkTimeBn_(t) {
+    const m = String(t || '').match(/^(\d{1,2}):(\d{2})/);
+    if (!m) return String(t || '');
+    const h24 = parseInt(m[1], 10);
+    const min = parseInt(m[2], 10);
+    let period = 'রাত';
+    if (h24 >= 4 && h24 < 12) period = 'সকাল';
+    else if (h24 >= 12 && h24 < 15) period = 'দুপুর';
+    else if (h24 >= 15 && h24 < 18) period = 'বিকাল';
+    else if (h24 >= 18 && h24 < 20) period = 'সন্ধ্যা';
+    let h12 = h24 % 12;
+    if (h12 === 0) h12 = 12;
+    const mm = toBnNumber(min < 10 ? '0' + min : String(min));
+    return period + ' ' + toBnNumber(h12) + '.' + mm + (min === 0 ? ' টা' : ' মিনিট');
+  }
+
+  function stkWhen_(rec) {
+    const parts = [];
+    if (rec.day) parts.push(rec.day);
+    const dt = stkDateBn_(rec.date);
+    if (dt) parts.push(dt);
+    let s = parts.join(', ');
+    const tm = stkTimeBn_(rec.time);
+    if (tm) s += (s ? ', ' : '') + tm;
+    return s;
+  }
+
+  // canvas-এ শব্দ ভেঙে লাইন তৈরি
+  function stkWrap_(ctx, text, maxW) {
+    const words = String(text || '').split(/\s+/).filter(Boolean);
+    const lines = [];
+    let cur = '';
+    words.forEach(function (w) {
+      const test = cur ? cur + ' ' + w : w;
+      if (ctx.measureText(test).width <= maxW || !cur) cur = test;
+      else { lines.push(cur); cur = w; }
+    });
+    if (cur) lines.push(cur);
+    return lines;
+  }
+
+  const STK_FONT_ = '"Noto Sans Bengali","Kalpurush","SolaimanLipi","Nirmala UI","Vrinda","Hind Siliguri",sans-serif';
+
+  // স্টীকার আঁকা: rec = {title, delegate, date, day, time, venue, width, height}, maxSide = সর্বোচ্চ পিক্সেল
+  function stkRender_(rec, maxSide) {
+    const wIn = Math.min(20, Math.max(1, parseFloat(rec.width) || 4));
+    const hIn = Math.min(20, Math.max(1, parseFloat(rec.height) || 4));
+    let dpi = 300;
+    const longSide = Math.max(wIn, hIn) * dpi;
+    const cap = maxSide || 4000;
+    if (longSide > cap) dpi = cap / Math.max(wIn, hIn);
+    const W = Math.max(40, Math.round(wIn * dpi));
+    const H = Math.max(40, Math.round(hIn * dpi));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
+    // পটভূমি + বর্ডার
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+    const pad = Math.round(Math.min(W, H) * 0.05);
+    ctx.lineWidth = Math.max(2, Math.round(Math.min(W, H) * 0.012));
+    ctx.strokeStyle = '#0b2a5b';
+    ctx.strokeRect(ctx.lineWidth / 2, ctx.lineWidth / 2, W - ctx.lineWidth, H - ctx.lineWidth);
+    ctx.lineWidth = Math.max(1, Math.round(Math.min(W, H) * 0.004));
+    ctx.strokeStyle = '#2e7d32';
+    const g = Math.round(Math.min(W, H) * 0.025);
+    ctx.strokeRect(g, g, W - 2 * g, H - 2 * g);
+
+    // লেখার চারপাশের ফাঁকা জায়গা: ওপরে-নিচে একটু বেশি, ডানে-বামেও বেশি
+    const padX = Math.round(Math.min(W, H) * 0.095);
+    const padTop = Math.round(Math.min(W, H) * 0.095);
+    const padBottom = Math.round(Math.min(W, H) * 0.07);
+    const innerW = W - 2 * padX;
+    const innerH = H - padTop - padBottom;
+
+    const delegate = String(rec.delegate || '').trim();
+    const venue = String(rec.venue || '').trim();
+    const dateBn = stkDateBn_(rec.date);
+    const dayName = String(rec.day || '').trim();
+    const timeBn = stkTimeBn_(rec.time);
+
+    // মূল লেখায় "আগামী" এর পর তারিখ (দিন); নিচে সময় ও স্থান (লেবেল বোল্ড)
+    const para1 = 'আসসালামু আলাইকুম ওয়ারাহমাতুল্লাহ। সম্মানিত ' + (delegate ? delegate + ' ' : '')
+      + 'ভাইয়েরা, আগামী ' + dateBn + (dayName ? ' (' + dayName + ')' : '') + ' ' + (rec.title || '') + ' অনুষ্ঠিত হবে, ইনশাআল্লাহ।';
+    const infoItems = [];
+    if (timeBn) infoItems.push({ label: 'সময়:', value: timeBn });
+    if (venue) infoItems.push({ label: 'স্থান:', value: venue });
+    const para2 = 'যথা সময়ে সকলকে উপস্থিত থাকার অনুরোধ করছি।';
+
+    // ফন্ট সাইজ এমনভাবে বের করা যাতে সব লেখা উচ্চতায় ঢোকে
+    function layout(base) {
+      const blocks = [];
+      function add(text, scale, bold, color, justify, gapAfter) {
+        ctx.font = (bold ? 'bold ' : '') + Math.round(base * scale) + 'px ' + STK_FONT_;
+        const lines = stkWrap_(ctx, text, innerW);
+        blocks.push({ lines: lines, size: Math.round(base * scale), bold: bold, color: color, justify: !!justify, lh: base * scale * 1.45, gapAfter: base * gapAfter });
+      }
+      function addInfo(item, gapAfter) {
+        const size = Math.round(base);
+        ctx.font = 'bold ' + size + 'px ' + STK_FONT_;
+        const labelW = ctx.measureText(item.label + ' ').width;
+        ctx.font = size + 'px ' + STK_FONT_;
+        const lines = stkWrap_(ctx, item.value, Math.max(innerW - labelW, innerW * 0.3));
+        blocks.push({ lines: lines, size: size, bold: false, color: '#222', justify: false, lh: base * 1.45, gapAfter: base * gapAfter, label: item.label, labelW: labelW });
+      }
+      add(rec.title || '', 1.5, true, '#0b2a5b', false, 0.4);   // শিরোনাম (নিচে রেখা)
+      add(para1, 1, false, '#222', true, 0.45);
+      infoItems.forEach(function (it, i) { addInfo(it, i === infoItems.length - 1 ? 0.45 : 0.08); });
+      add(para2, 1, false, '#222', true, 0);
+      let total = 0;
+      blocks.forEach(function (b) { total += b.lines.length * b.lh + b.gapAfter; });
+      return { blocks: blocks, total: total };
     }
-    google.script.run
-      .withSuccessHandler(function (res) {
-        if (res.success) {
-          showToast(actionLabel + ' সম্পন্ন হয়েছে', 'success');
-          _oaRows = [{ id: '', date: '', khat: '', serial: '', description: '', amount: '' }];
-          renderOaTable();
-          loadOaList();
+
+    let lo = 8, hi = Math.round(Math.min(W, H) * 0.12), best = null;
+    for (let i = 0; i < 14; i++) {
+      const mid = (lo + hi) / 2;
+      const L = layout(mid);
+      if (L.total <= innerH) { best = L; lo = mid; } else { hi = mid; }
+    }
+    if (!best) best = layout(lo);
+
+    // ওপর থেকে নির্দিষ্ট ফাঁক রেখে শুরু; জায়গা বাড়তি থাকলে মাঝ বরাবর
+    let y = padTop + Math.max(0, (innerH - best.total) / 2);
+    ctx.textBaseline = 'top';
+    best.blocks.forEach(function (b, bi) {
+      ctx.font = (b.bold ? 'bold ' : '') + b.size + 'px ' + STK_FONT_;
+      ctx.fillStyle = b.color;
+      b.lines.forEach(function (ln, li) {
+        const isLast = li === b.lines.length - 1;
+        if (b.label) {
+          // সময়/স্থান: লেবেল বোল্ড, পরের লাইনগুলো লেবেলের সমান ভেতরে
+          ctx.textAlign = 'left';
+          if (li === 0) {
+            ctx.font = 'bold ' + b.size + 'px ' + STK_FONT_;
+            ctx.fillText(b.label, padX, y);
+            ctx.font = b.size + 'px ' + STK_FONT_;
+          }
+          ctx.fillText(ln, padX + b.labelW, y);
+        } else if (b.justify && !isLast && ln.indexOf(' ') > -1) {
+          // জাস্টিফাই: শব্দের মাঝের ফাঁক সমানভাবে বাড়িয়ে দুই পাশ বরাবর সাজানো
+          const words = ln.split(' ');
+          let wordsW = 0;
+          words.forEach(function (w) { wordsW += ctx.measureText(w).width; });
+          const space = (innerW - wordsW) / (words.length - 1);
+          let x = padX;
+          ctx.textAlign = 'left';
+          words.forEach(function (w) { ctx.fillText(w, x, y); x += ctx.measureText(w).width + space; });
+        } else if (b.justify) {
+          ctx.textAlign = 'left'; ctx.fillText(ln, padX, y);
         } else {
-          showToast('সমস্যা হয়েছে: ' + res.error, 'error');
+          ctx.textAlign = 'center'; ctx.fillText(ln, W / 2, y);
         }
-      })
-      .withFailureHandler(function (err) {
-        showToast('সমস্যা হয়েছে: ' + err.message, 'error');
-      })
-      .saveAnnannoAyEntries(validRows);
+        y += b.lh;
+      });
+      // শিরোনামের নিচে রেখা: লেখার খুব কাছে, নিচে আরেকটু ফাঁক
+      if (bi === 0) {
+        const ly = y - b.size * 0.12;
+        ctx.strokeStyle = '#2e7d32';
+        ctx.lineWidth = Math.max(1, Math.round(b.size * 0.06));
+        ctx.beginPath();
+        ctx.moveTo(padX + innerW * 0.2, ly);
+        ctx.lineTo(W - padX - innerW * 0.2, ly);
+        ctx.stroke();
+      }
+      y += b.gapAfter;
+    });
+    return canvas;
   }
 
-  function loadOaList() {
-    const box = document.getElementById('oaList');
-    box.innerHTML = '<div class="no-result">লোড হচ্ছে...</div>';
-    google.script.run
-      .withSuccessHandler(function (res) {
-        if (!res.success || !res.data.length) {
-          box.innerHTML = '<div class="no-result">কোনো তথ্য নেই</div>';
-          return;
-        }
-        box.innerHTML = '';
-        res.data.slice().reverse().forEach(function (e) {
-          const div = document.createElement('div');
-          div.className = 'simple-list-item';
-          div.style.cursor = 'pointer';
-          div.innerHTML =
-            '<span><b>তারিখ:</b> ' + escapeHtml(e.date) + '</span>' +
-            '<span><b>খাত:</b> ' + escapeHtml(e.khat) + '</span>' +
-            '<span><b>ক্রম:</b> ' + escapeHtml(String(e.serial || '')) + '</span>' +
-            '<span><b>বিবরণ:</b> ' + escapeHtml(e.description) + '</span>' +
-            '<span><b>পরিমাণ:</b> ৳' + escapeHtml(String(e.amount)) + '</span>';
-          div.addEventListener('click', function () {
-            _oaRows = [{ id: e.id, date: e.date, khat: e.khat, serial: e.serial, description: e.description, amount: e.amount }];
-            renderOaTable();
-            showToast('এন্ট্রি ফরমে লোড করা হয়েছে', 'success');
-          });
-          box.appendChild(div);
+  function stkBlob_(rec) {
+    return new Promise(function (resolve, reject) {
+      const run = function () {
+        try {
+          stkRender_(rec, 4000).toBlob(function (b) { b ? resolve(b) : reject(new Error('ছবি তৈরি করা যায়নি')); }, 'image/png');
+        } catch (e) { reject(e); }
+      };
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(run); else run();
+    });
+  }
+
+  function stkFileName_(rec) {
+    const base = String(rec.title || 'sticker').replace(/[\\/:*?"<>|]+/g, '').trim().slice(0, 40) || 'sticker';
+    return base + '.png';
+  }
+
+  function stkShare_(rec) {
+    stkBlob_(rec).then(function (blob) {
+      const file = new File([blob], stkFileName_(rec), { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+        return navigator.share({ files: [file], title: rec.title || 'স্টীকার' }).catch(function (err) {
+          if (err && err.name === 'AbortError') return; // ব্যবহারকারী বাতিল করেছে
+          throw err;
         });
-      })
-      .withFailureHandler(function () {
-        box.innerHTML = '<div class="no-result">লোড করতে সমস্যা হয়েছে</div>';
-      })
-      .getAnnannoAyList();
+      }
+      // শেয়ার সমর্থিত না হলে ছবিটি ডাউনলোড হবে
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = file.name;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      showToast('এই ডিভাইসে সরাসরি শেয়ার সমর্থিত নয় — ছবিটি ডাউনলোড হয়েছে', 'success');
+    }).catch(function (err) { showToast('শেয়ার করতে সমস্যা হয়েছে: ' + err.message, 'error'); });
   }
 
-  function printOaReceipt() {
-    const table = document.getElementById('oaprint-table');
-    let rows = '<tr><td class="p-label">তারিখ</td><td class="p-label">খাত</td><td class="p-label col-serial">ক্রম</td><td class="p-label">বিবরণ</td><td class="p-label">পরিমাণ</td></tr>';
-    _oaRows.filter(function (r) { return r.khat || r.description; }).forEach(function (r) {
-      rows += '<tr><td>' + escapeHtml(r.date || '—') + '</td><td>' + escapeHtml(r.khat) + '</td><td class="col-serial">' + escapeHtml(String(r.serial || '')) + '</td><td>' + escapeHtml(r.description) + '</td><td>৳' + escapeHtml(String(r.amount || 0)) + '</td></tr>';
-    });
-    table.innerHTML = rows;
+  function initSticker_() {
+    let editId = '';
+    let all = [];
+    let previewRec = null;
+    const $ = function (id) { return document.getElementById(id); };
 
-    printViaWindow('oaPrintTemplate');
-  }
-
-  // ==================== বায়তুলমাল: ব্যয় ফরম ====================
-  let _byayId = '';
-  let _byayVoucherNo = '';
-
-  let _byayAll = [];
-
-  function initByayForm() {
-    refreshByayVoucherPreview();
-    loadByayList();
-
-    document.getElementById('byaySaveBtn').addEventListener('click', submitByayForm);
-    document.getElementById('byayResetBtn').addEventListener('click', resetByayForm);
-  }
-
-  function refreshByayVoucherPreview() {
-    google.script.run
-      .withSuccessHandler(function (res) {
-        // এডিটের সময় আসল ভাউচার নম্বর থাকে, তাই শুধু নতুন এন্ট্রির সময় প্রস্তাবিত নম্বর দেখানো হয়
-        if (res.success && !_byayVoucherNo) {
-          document.getElementById('byay-voucherNo').value = res.voucherNo + ' (প্রস্তাবিত)';
-        }
-      })
-      .withFailureHandler(function () { /* নীরবে ব্যর্থ */ })
-      .getNextVoucherNumber();
-  }
-
-  // সংরক্ষণ বাটন: নতুন হলে "সংরক্ষণ", তালিকা থেকে এডিট করলে "আপডেট"
-  function setByayMode_(isEdit) {
-    document.getElementById('byaySaveBtn').textContent = isEdit ? '🔄 আপডেট' : '💾 সংরক্ষণ';
-  }
-
-  function submitByayForm() {
-    const isEdit = !!_byayId;
-    const formData = {
-      id: _byayId,
-      voucherNo: _byayVoucherNo,
-      date: formatDateForSheet(document.getElementById('byay-date').value),
-      khat: document.getElementById('byay-khat').value,
-      serial: document.getElementById('byay-serial').value,
-      description: document.getElementById('byay-description').value,
-      amount: document.getElementById('byay-amount').value
-    };
-    if (!formData.khat) {
-      showToast('অনুগ্রহ করে ব্যয়ের খাত লিখুন', 'error');
-      return;
-    }
-    if (!formData.amount) {
-      showToast('অনুগ্রহ করে পরিমাণ লিখুন', 'error');
-      return;
+    function reset() {
+      editId = '';
+      ['stk-title', 'stk-delegate', 'stk-day', 'stk-time', 'stk-venue'].forEach(function (i) { $(i).value = ''; });
+      $('stk-date').value = '';
+      $('stk-width').value = '4';
+      $('stk-height').value = '4';
+      $('stkSaveBtn').textContent = '🖼️ তৈরি করুন';
     }
 
-    const btn = document.getElementById('byaySaveBtn');
-    btn.disabled = true;
-    google.script.run
-      .withSuccessHandler(function (res) {
-        btn.disabled = false;
-        if (res.success) {
-          showToast((isEdit ? 'আপডেট' : 'সংরক্ষণ') + ' সম্পন্ন হয়েছে (ভাউচার নং: ' + res.voucherNo + ')', 'success');
-          resetByayForm();
-          // আপডেটের পর ফরম বন্ধ; নতুন এন্ট্রির পর খোলা থাকে যাতে পরপর আরও যোগ করা যায়
-          if (isEdit) setFormCardOpen_('byayFormCard', 'byayFormToggleBtn', false, false);
-          loadByayList();
-        } else {
-          showToast('সমস্যা হয়েছে: ' + res.error, 'error');
-        }
-      })
-      .withFailureHandler(function (err) {
-        btn.disabled = false;
-        showToast('সমস্যা হয়েছে: ' + err.message, 'error');
-      })
-      .saveByay(formData);
-  }
-
-  function resetByayForm() {
-    _byayId = '';
-    _byayVoucherNo = '';
-    document.getElementById('byay-voucherNo').value = '';
-    document.getElementById('byay-date').value = '';
-    document.getElementById('byay-khat').value = '';
-    document.getElementById('byay-serial').value = '';
-    document.getElementById('byay-description').value = '';
-    document.getElementById('byay-amount').value = '';
-    setByayMode_(false);
-    refreshByayVoucherPreview();
-  }
-
-  function loadByayList() {
-    const box = document.getElementById('byayList');
-    box.innerHTML = '<div class="no-result">লোড হচ্ছে...</div>';
-    google.script.run
-      .withSuccessHandler(function (res) {
-        _byayAll = (res.success && res.data) ? res.data : [];
-        renderByayList();
-      })
-      .withFailureHandler(function () {
-        box.innerHTML = '<div class="no-result">লোড করতে সমস্যা হয়েছে</div>';
-      })
-      .getByayList();
-  }
-
-  function renderByayList() {
-    const box = document.getElementById('byayList');
-    const countEl = document.getElementById('byayCount');
-    if (!_byayAll.length) {
-      box.innerHTML = '<div class="no-result">কোনো তথ্য নেই</div>';
-      countEl.textContent = '';
-      return;
+    function readForm() {
+      return {
+        id: editId,
+        title: $('stk-title').value.trim(),
+        delegate: $('stk-delegate').value.trim(),
+        date: formatDateForSheet($('stk-date').value),
+        day: $('stk-day').value.trim(),
+        time: $('stk-time').value,
+        venue: $('stk-venue').value.trim(),
+        width: parseNum($('stk-width').value),
+        height: parseNum($('stk-height').value)
+      };
     }
-    countEl.textContent = '(মোট ' + toBnNumber(_byayAll.length) + 'টি)';
-    let html = '<div class="list-scroll compact"><table class="dhajjo-table"><thead><tr><th>ভাউচার নং</th><th>তারিখ</th><th>ব্যয়ের খাত</th><th>ক্রম</th><th>বিবরণ</th><th>পরিমাণ (৳)</th><th>অ্যাকশন</th></tr></thead><tbody>';
-    _byayAll.forEach(function (b, idx) {
-      html += '<tr><td>' + escapeHtml(b.voucherNo) + '</td><td>' + escapeHtml(b.date || '—') + '</td><td>' + escapeHtml(b.khat || '—') + '</td><td>' + escapeHtml(String(b.serial || '—')) + '</td>' +
-        '<td class="col-wrap">' + escapeHtml(b.description || '—') + '</td><td>৳' + escapeHtml(String(b.amount)) + '</td>' +
-        '<td><button type="button" class="icon-btn" data-act="edit" data-idx="' + idx + '" title="এডিট" aria-label="এডিট">✏️</button> ' +
-        '<button type="button" class="icon-btn" data-act="print" data-idx="' + idx + '" title="প্রিন্ট" aria-label="প্রিন্ট">🖨️</button> ' +
-        '<button type="button" class="icon-btn" data-act="delete" data-idx="' + idx + '" title="ডিলেট" aria-label="ডিলেট">🗑️</button></td></tr>';
-    });
-    box.innerHTML = html + '</tbody></table></div>';
-    box.querySelectorAll('button[data-act]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        const b = _byayAll[parseInt(btn.getAttribute('data-idx'), 10)];
-        if (!b) return;
-        const act = btn.getAttribute('data-act');
-        if (act === 'edit') {
-          _byayId = b.id;
-          _byayVoucherNo = b.voucherNo;
-          document.getElementById('byay-voucherNo').value = b.voucherNo;
-          document.getElementById('byay-date').value = toInputDate(b.date);
-          document.getElementById('byay-khat').value = b.khat || '';
-          document.getElementById('byay-serial').value = b.serial || '';
-          document.getElementById('byay-description').value = b.description || '';
-          document.getElementById('byay-amount').value = b.amount || '';
-          setByayMode_(true);
-          setFormCardOpen_('byayFormCard', 'byayFormToggleBtn', true, true);
-        } else if (act === 'print') {
-          printByayReceipt(b);
-        } else {
-          deleteByayVoucher_(b);
-        }
+
+    function load() {
+      const box = $('stkList');
+      box.innerHTML = '<div class="no-result">লোড হচ্ছে...</div>';
+      google.script.run
+        .withSuccessHandler(function (res) {
+          all = (res && res.success && res.data) ? res.data : [];
+          renderList();
+        })
+        .withFailureHandler(function () { box.innerHTML = '<div class="no-result">লোড করতে সমস্যা হয়েছে</div>'; })
+        .getStickerList();
+    }
+
+    function renderList() {
+      const box = $('stkList');
+      if (!all.length) { box.innerHTML = '<div class="no-result">কোনো স্টীকার নেই</div>'; $('stkCount').textContent = ''; return; }
+      $('stkCount').textContent = '(মোট ' + toBnNumber(all.length) + 'টি)';
+      let html = '<table class="dhajjo-table"><thead><tr><th>স্টীকার</th><th>কর্মসূচির নাম</th><th>সময়</th><th>সাইজ (ইঞ্চি)</th><th>অ্যাকশন</th></tr></thead><tbody>';
+      all.forEach(function (r, idx) {
+        html += '<tr><td><img class="stk-thumb" data-thumb="' + idx + '" alt=""></td>' +
+          '<td class="col-wrap">' + escapeHtml(r.title || '—') + '</td>' +
+          '<td class="col-wrap">' + escapeHtml(stkWhen_(r) || '—') + '</td>' +
+          '<td>' + escapeHtml(toBnNumber(r.width) + ' × ' + toBnNumber(r.height)) + '</td>' +
+          '<td>' + actionIcons_(idx, ['edit', 'delete']).replace('</button> <button', '</button> <button') +
+          ' <button type="button" class="icon-btn" data-act="share" data-idx="' + idx + '" title="শেয়ার" aria-label="শেয়ার">📤</button></td></tr>';
       });
+      box.innerHTML = html + '</tbody></table>';
+      bindRowActions_(box, all, { edit: editRec, delete: deleteRec, share: stkShare_ });
+
+      const draw = function () {
+        box.querySelectorAll('img[data-thumb]').forEach(function (img) {
+          const r = all[parseInt(img.getAttribute('data-thumb'), 10)];
+          if (!r) return;
+          try { img.src = stkRender_(r, 220).toDataURL('image/png'); } catch (e) { /* থাম্বনেইল ব্যর্থ হলে ফাঁকা থাকবে */ }
+          img.addEventListener('click', function () { openPreview(r); });
+        });
+      };
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw); else draw();
+    }
+
+    function openPreview(rec) {
+      previewRec = rec;
+      $('stkPreviewImg').src = stkRender_(rec, 1000).toDataURL('image/png');
+      $('stkPreviewModal').style.display = 'flex';
+    }
+
+    function editRec(r) {
+      editId = r.id;
+      $('stk-title').value = r.title || '';
+      $('stk-delegate').value = r.delegate || '';
+      $('stk-date').value = toInputDate(r.date);
+      $('stk-day').value = r.day || '';
+      $('stk-time').value = r.time || '';
+      $('stk-venue').value = r.venue || '';
+      $('stk-width').value = r.width || 4;
+      $('stk-height').value = r.height || 4;
+      $('stkSaveBtn').textContent = '🔄 আপডেট করুন';
+      setFormCardOpen_('stkFormCard', 'stkFormToggleBtn', true, true);
+    }
+
+    function deleteRec(r) {
+      if (!confirm('আপনি কি নিশ্চিত এই স্টীকার মুছে ফেলতে চান?')) return;
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (res.success) {
+            showToast(res.message, 'success');
+            if (editId === r.id) reset();
+            load();
+          } else { showToast('সমস্যা হয়েছে: ' + res.error, 'error'); }
+        })
+        .withFailureHandler(function (err) { showToast('সমস্যা হয়েছে: ' + err.message, 'error'); })
+        .deleteSticker(r.id);
+    }
+
+    function submit() {
+      const isEdit = !!editId;
+      const rec = readForm();
+      if (!rec.title) { showToast('অনুগ্রহ করে কর্মসূচির নাম লিখুন', 'error'); return; }
+      if (!rec.date) { showToast('অনুগ্রহ করে তারিখ দিন', 'error'); return; }
+      if (!(rec.width >= 1 && rec.width <= 20) || !(rec.height >= 1 && rec.height <= 20)) {
+        showToast('প্রস্থ ও উচ্চতা ১ থেকে ২০ ইঞ্চির মধ্যে দিন', 'error'); return;
+      }
+      const btn = $('stkSaveBtn');
+      btn.disabled = true;
+      google.script.run
+        .withSuccessHandler(function (res) {
+          btn.disabled = false;
+          if (res.success) {
+            showToast('স্টীকার ' + (isEdit ? 'আপডেট' : 'তৈরি') + ' হয়েছে', 'success');
+            const saved = Object.assign({}, rec, { id: res.id || rec.id });
+            reset();
+            setFormCardOpen_('stkFormCard', 'stkFormToggleBtn', false, false);
+            load();
+            openPreview(saved);
+          } else { showToast('সমস্যা হয়েছে: ' + res.error, 'error'); }
+        })
+        .withFailureHandler(function (err) { btn.disabled = false; showToast('সমস্যা হয়েছে: ' + err.message, 'error'); })
+        .saveSticker(rec);
+    }
+
+    // তারিখ বদলালে দিনের নাম অটো বসবে (হাতে বদলানো যাবে)
+    $('stk-date').addEventListener('change', function () {
+      $('stk-day').value = stkDayName_(formatDateForSheet(this.value));
     });
+    $('stkSaveBtn').addEventListener('click', submit);
+    $('stkResetBtn').addEventListener('click', function () {
+      reset();
+      setFormCardOpen_('stkFormCard', 'stkFormToggleBtn', false, false);
+    });
+    $('stkPreviewCloseBtn').addEventListener('click', function () { $('stkPreviewModal').style.display = 'none'; });
+    $('stkPreviewModal').addEventListener('click', function (e) { if (e.target === this) this.style.display = 'none'; });
+    $('stkPreviewShareBtn').addEventListener('click', function () { if (previewRec) stkShare_(previewRec); });
+
+    _stkApi_ = { reset: reset, load: load };
+    reset();
+    load();
   }
 
-  function deleteByayVoucher_(b) {
-    if (!confirm('আপনি কি নিশ্চিত ভাউচার "' + b.voucherNo + '" মুছে ফেলতে চান?')) return;
-    google.script.run
-      .withSuccessHandler(function (res) {
-        if (res.success) {
-          showToast(res.message, 'success');
-          if (_byayId === b.id) resetByayForm();
-          loadByayList();
-        } else {
-          showToast('সমস্যা হয়েছে: ' + res.error, 'error');
+
+  // ==================== যাকাত আয় / যাকাত ব্যয় / মানবিক সহায়তা (একই কাঠামোর তিনটি ফরম) ====================
+  const MANOBIK_DEFAULT_KHATS_ = ['শিক্ষা', 'চিকিৎসা', 'বিয়ে', 'ঘর ক্ষতিগ্রস্ত', 'দোকান/মার্কেট ক্ষতিগ্রস্ত', 'ভাড়া', 'সহায়তা', 'পরিবহন ক্রয়', 'ক্রীড়া', 'অনুদান', 'ত্রাণ'];
+
+  const TXN_CONFIGS_ = {
+    // বায়তুলমাল: ব্যয় ফরম
+    by: {
+      noLabel: 'ভাউচার নং', listFn: 'getBayulmalByayList', nextFn: 'getNextBayulmalByayNo', saveFn: 'saveBayulmalByay', deleteFn: 'deleteBayulmalByay',
+      printTitle: 'ব্যয়ের তালিকা', receiptTitle: 'ব্যয়ের ভাউচার', totalLabel: 'সর্বমোট ব্যয়', serial: true,
+      cols: [
+        { k: 'description', l: 'বিবরণ', ph: 'বিবরণ' },
+        { k: 'amount', l: 'পরিমাণ (৳)', ph: 'পরিমাণ', num: true }
+      ],
+      required: 'description'
+    },
+    // বায়তুলমাল: বিশেষ আয় (আগের "অন্যান্য আয়")
+    bi: {
+      noLabel: 'রশিদ নং', listFn: 'getBisheshAyList', nextFn: 'getNextBisheshAyNo', saveFn: 'saveBisheshAy', deleteFn: 'deleteBisheshAy',
+      printTitle: 'বিশেষ আয়ের তালিকা', receiptTitle: 'বিশেষ আয়ের রশিদ', totalLabel: 'সর্বমোট আয়', serial: true,
+      cols: [
+        { k: 'description', l: 'বিবরণ', ph: 'বিবরণ' },
+        { k: 'amount', l: 'পরিমাণ (৳)', ph: 'পরিমাণ', num: true }
+      ],
+      required: 'description'
+    },
+    za: {
+      noLabel: 'রশিদ নং', listFn: 'getZakatAyList', nextFn: 'getNextZakatAyNo', saveFn: 'saveZakatAy', deleteFn: 'deleteZakatAy',
+      printTitle: 'যাকাত আয়ের তালিকা', receiptTitle: 'যাকাত আয়ের রশিদ', totalLabel: 'সর্বমোট আয়',
+      cols: [
+        { k: 'name', l: 'যাকাত প্রদানকারীর নাম', ph: 'নাম' },
+        { k: 'address', l: 'ঠিকানা', ph: 'ঠিকানা' },
+        { k: 'mobile', l: 'মোবাইল নং', ph: 'মোবাইল নং' },
+        { k: 'amount', l: 'পরিমাণ (৳)', ph: 'পরিমাণ', num: true }
+      ],
+      required: 'name'
+    },
+    zb: {
+      noLabel: 'ভাউচার নং', listFn: 'getZakatByayList', nextFn: 'getNextZakatByayNo', saveFn: 'saveZakatByay', deleteFn: 'deleteZakatByay',
+      printTitle: 'যাকাত ব্যয়ের তালিকা', receiptTitle: 'যাকাত ব্যয়ের ভাউচার', totalLabel: 'সর্বমোট ব্যয়', serial: true,
+      cols: [
+        { k: 'description', l: 'বিবরণ', ph: 'বিবরণ' },
+        { k: 'amount', l: 'পরিমাণ (৳)', ph: 'পরিমাণ', num: true }
+      ],
+      required: 'description'
+    },
+    ms: {
+      noLabel: 'ভাউচার নং', listFn: 'getManobikList', nextFn: 'getNextManobikNo', saveFn: 'saveManobik', deleteFn: 'deleteManobik',
+      printTitle: 'মানবিক সহায়তার তালিকা', receiptTitle: 'মানবিক সহায়তার ভাউচার', totalLabel: 'সর্বমোট ব্যয়', serial: true,
+      cols: [
+        { k: 'description', l: 'বিবরণ', ph: 'বিবরণ' },
+        { k: 'khat', l: 'খাত', ph: 'খাত বাছাই করুন বা নতুন লিখুন', list: 'msKhatList' },
+        { k: 'amount', l: 'পরিমাণ (৳)', ph: 'পরিমাণ', num: true }
+      ],
+      required: 'description'
+    }
+  };
+
+  const _txnState_ = {};
+
+  function _txnEnter_(p) {
+    const st = _txnState_[p];
+    if (!st) return;
+    st.reset();
+    st.load();
+  }
+
+  function initTxnModules_() {
+    Object.keys(TXN_CONFIGS_).forEach(function (p) { initTxnModule_(p, TXN_CONFIGS_[p]); });
+  }
+
+  function initTxnModule_(p, cfg) {
+    let rows = [];
+    let editId = '';
+    let all = [];
+    const $ = function (suffix) { return document.getElementById(p + suffix); };
+
+    function blankRow() {
+      const o = {};
+      cfg.cols.forEach(function (c) { o[c.k] = ''; });
+      return o;
+    }
+
+    function todayInput() {
+      const d = new Date();
+      return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    }
+
+    function total() {
+      return rows.reduce(function (s, r) { return s + (parseNum(r.amount) || 0); }, 0);
+    }
+
+    function recalc() { $('Total').value = String(total()); }
+
+    function renderTable() {
+      const body = $('ItemsBody');
+      body.innerHTML = '';
+      rows.forEach(function (row, idx) {
+        const tr = document.createElement('tr');
+        if (cfg.serial) {
+          const sTd = document.createElement('td');
+          sTd.setAttribute('data-label', 'ক্রম');
+          sTd.className = 'serial-cell';
+          sTd.textContent = toBnNumber(idx + 1);
+          tr.appendChild(sTd);
         }
-      })
-      .withFailureHandler(function (err) { showToast('সমস্যা হয়েছে: ' + err.message, 'error'); })
-      .deleteByay(b.id);
-  }
+        cfg.cols.forEach(function (c) {
+          const td = document.createElement('td');
+          td.setAttribute('data-label', c.l);
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.placeholder = c.ph || '';
+          inp.value = row[c.k] || '';
+          if (c.num) inp.className = 'amount-input';
+          if (c.list) inp.setAttribute('list', c.list);
+          inp.addEventListener('input', function () {
+            rows[idx][c.k] = this.value;
+            if (c.num) recalc();
+          });
+          td.appendChild(inp);
+          tr.appendChild(td);
+        });
+        const actionTd = document.createElement('td');
+        actionTd.setAttribute('data-label', '');
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'btn btn-danger btn-sm';
+        rm.textContent = '✕';
+        rm.addEventListener('click', function () {
+          rows.splice(idx, 1);
+          if (!rows.length) rows.push(blankRow());
+          renderTable();
+        });
+        actionTd.appendChild(rm);
+        tr.appendChild(actionTd);
+        body.appendChild(tr);
+      });
+      recalc();
+    }
 
-  function printByayReceipt(b) {
-    document.getElementById('byayprint-orgName').textContent = document.getElementById('headerBranchName').textContent;
-    document.getElementById('byayprint-voucherNo').textContent = b.voucherNo || '—';
-    document.getElementById('byayprint-date').textContent = b.date || '—';
-    document.getElementById('byayprint-khat').textContent = b.khat || '—';
-    document.getElementById('byayprint-serial').textContent = b.serial || '—';
-    document.getElementById('byayprint-description').textContent = b.description || '—';
-    document.getElementById('byayprint-amount').textContent = '৳' + (b.amount || '0');
+    function fillNextNo() {
+      $('-no').value = '';
+      google.script.run
+        .withSuccessHandler(function (res) { if (res && res.success && !editId) $('-no').value = res.no; })
+        .withFailureHandler(function () { /* নম্বর সংরক্ষণের সময় তৈরি হবে */ })
+        [cfg.nextFn]();
+    }
 
-    printViaWindow('byayPrintTemplate');
+    function reset() {
+      editId = '';
+      rows = [blankRow()];
+      $('-date').value = todayInput();
+      $('-medium').value = '';
+      setSaveMode_(p + 'SaveBtn', false);
+      $('AddRowBtn').style.display = '';
+      renderTable();
+      fillNextNo();
+    }
+
+    function updateKhatOptions() {
+      if (p !== 'ms') return;
+      const dl = document.getElementById('msKhatList');
+      const have = {};
+      Array.prototype.forEach.call(dl.options, function (o) { have[o.value] = true; });
+      all.forEach(function (rec) {
+        (rec.items || []).forEach(function (it) {
+          const k = String(it.khat || '').trim();
+          if (k && !have[k]) {
+            have[k] = true;
+            const o = document.createElement('option');
+            o.value = k;
+            dl.appendChild(o);
+          }
+        });
+      });
+    }
+
+    function summary(rec) {
+      return (rec.items || []).map(function (it) {
+        const main = it[cfg.cols[0].k] || '';
+        const extra = (p === 'ms' && it.khat) ? ' - ' + it.khat : '';
+        return main + extra + ' (৳' + (it.amount || 0) + ')';
+      }).join(', ');
+    }
+
+    function load() {
+      const box = $('List');
+      box.innerHTML = '<div class="no-result">লোড হচ্ছে...</div>';
+      google.script.run
+        .withSuccessHandler(function (res) {
+          all = (res && res.success && res.data) ? res.data : [];
+          updateKhatOptions();
+          renderList();
+        })
+        .withFailureHandler(function () { box.innerHTML = '<div class="no-result">লোড করতে সমস্যা হয়েছে</div>'; })
+        [cfg.listFn]();
+    }
+
+    function renderList() {
+      const box = $('List');
+      if (!all.length) { box.innerHTML = '<div class="no-result">কোনো তথ্য নেই</div>'; $('Count').textContent = ''; return; }
+      $('Count').textContent = '(মোট ' + toBnNumber(all.length) + 'টি)';
+      let html = '<table class="dhajjo-table"><thead><tr><th>' + cfg.noLabel + '</th><th>তারিখ</th><th>বিবরণ</th><th>সর্বমোট</th><th>মাধ্যম</th><th>অ্যাকশন</th></tr></thead><tbody>';
+      all.forEach(function (rec, idx) {
+        html += '<tr><td>' + escapeHtml(String(rec.no || '—')) + '</td><td>' + escapeHtml(rec.date || '—') + '</td>' +
+          '<td class="col-wrap">' + escapeHtml(summary(rec) || '—') + '</td><td>৳' + escapeHtml(String(rec.total || 0)) + '</td>' +
+          '<td>' + escapeHtml(rec.medium || '—') + '</td><td>' + actionIcons_(idx, ['edit', 'print', 'delete']) + '</td></tr>';
+      });
+      box.innerHTML = html + '</tbody></table>';
+      bindRowActions_(box, all, { edit: editRec, print: printRec, delete: deleteRec });
+    }
+
+    function editRec(rec) {
+      editId = rec.id;
+      rows = (rec.items && rec.items.length) ? JSON.parse(JSON.stringify(rec.items)) : [blankRow()];
+      cfg.cols.forEach(function (c) { rows.forEach(function (r) { if (r[c.k] === undefined) r[c.k] = ''; }); });
+      $('-no').value = rec.no || '';
+      $('-date').value = toInputDate(rec.date);
+      $('-medium').value = rec.medium || '';
+      setSaveMode_(p + 'SaveBtn', true);
+      renderTable();
+      setFormCardOpen_(p + 'FormCard', p + 'FormToggleBtn', true, true);
+    }
+
+    function deleteRec(rec) {
+      if (!confirm('আপনি কি নিশ্চিত এই এন্ট্রি মুছে ফেলতে চান?')) return;
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (res.success) {
+            showToast(res.message, 'success');
+            if (editId === rec.id) reset();
+            load();
+          } else { showToast('সমস্যা হয়েছে: ' + res.error, 'error'); }
+        })
+        .withFailureHandler(function (err) { showToast('সমস্যা হয়েছে: ' + err.message, 'error'); })
+        [cfg.deleteFn](rec.id);
+    }
+
+    function printRec(rec) {
+      const items = (rec.items || []).filter(function (it) { return it[cfg.cols[0].k]; });
+      const headers = ['ক্রম'].concat(cfg.cols.map(function (c) { return c.l; }));
+      const trows = items.map(function (it, i) {
+        return [toBnNumber(i + 1)].concat(cfg.cols.map(function (c) {
+          return c.num ? '৳' + (it[c.k] || 0) : (it[c.k] || '—');
+        }));
+      });
+      printOfficialList_(cfg.receiptTitle, cfg.noLabel + ': ' + (rec.no || '—') + ' | তারিখ: ' + (rec.date || '—'),
+        headers, trows, 'সর্বমোট: ৳' + (rec.total || 0) + ' | মাধ্যম: ' + (rec.medium || '—'));
+    }
+
+    function printList(list, label) {
+      let sum = 0;
+      const trows = list.map(function (rec, i) {
+        sum += parseNum(rec.total) || 0;
+        return [toBnNumber(i + 1), rec.no || '', rec.date || '', summary(rec), '৳' + (rec.total || 0), rec.medium || ''];
+      });
+      printOfficialList_(cfg.printTitle, 'সময়কাল: ' + label,
+        ['ক্রম', cfg.noLabel, 'তারিখ', 'বিবরণ', 'সর্বমোট', 'মাধ্যম'], trows, cfg.totalLabel + ': ৳' + sum);
+    }
+
+    function submit() {
+      const isEdit = !!editId;
+      const valid = rows.filter(function (r) { return String(r[cfg.required] || '').trim(); });
+      if (!valid.length) { showToast('অনুগ্রহ করে অন্তত একটি সারি পূরণ করুন', 'error'); return; }
+      const formData = {
+        id: editId,
+        date: formatDateForSheet($('-date').value),
+        items: valid,
+        total: valid.reduce(function (s, r) { return s + (parseNum(r.amount) || 0); }, 0),
+        medium: String($('-medium').value || '').trim()
+      };
+      const btn = $('SaveBtn');
+      btn.disabled = true;
+      google.script.run
+        .withSuccessHandler(function (res) {
+          btn.disabled = false;
+          if (res.success) {
+            showToast((isEdit ? 'আপডেট' : 'সংরক্ষণ') + ' সম্পন্ন হয়েছে', 'success');
+            reset();
+            if (isEdit) setFormCardOpen_(p + 'FormCard', p + 'FormToggleBtn', false, false);
+            load();
+          } else { showToast('সমস্যা হয়েছে: ' + res.error, 'error'); }
+        })
+        .withFailureHandler(function (err) { btn.disabled = false; showToast('সমস্যা হয়েছে: ' + err.message, 'error'); })
+        [cfg.saveFn](formData);
+    }
+
+    $('NoLabel').textContent = cfg.noLabel + ' (অটো)';
+    $('AddRowBtn').addEventListener('click', function () { rows.push(blankRow()); renderTable(); });
+    $('SaveBtn').addEventListener('click', submit);
+    $('ResetBtn').addEventListener('click', function () {
+      reset();
+      setFormCardOpen_(p + 'FormCard', p + 'FormToggleBtn', false, false);
+    });
+    $('ListPrintBtn').addEventListener('click', function () {
+      openPeriodPrint_(cfg.printTitle + ' প্রিন্ট', function () { return all; }, printList);
+    });
+
+    _txnState_[p] = { reset: reset, load: load };
+    reset();
+    load();
   }
 
   // ==================== বায়তুলমাল: মাসিক আয়-ব্যয় ====================
@@ -4553,7 +4917,7 @@ document.addEventListener('DOMContentLoaded', function () {
     printWin.document.open();
     printWin.document.write(
       '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + title + '</title>'
-      + '<style>' + PRINT_WINDOW_CSS + MREP_PRINT_EXTRA_CSS + '</style></head><body>' + bodyHtml + '</body></html>'
+      + '<style>' + PRINT_WINDOW_CSS + MREP_PRINT_EXTRA_CSS + '</style></head><body>' + onePrintFooter_(bodyHtml) + '</body></html>'
     );
     printWin.document.close();
 

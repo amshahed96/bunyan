@@ -50,11 +50,20 @@
           <ul class="nav-submenu" id="baitulmalSubmenu">
             <li><a href="#" class="nav-link sub-link" data-page="jonoshokti-income">💵 জনশক্তি আয়</a></li>
             <li><a href="#" class="nav-link sub-link" data-page="upashakha-income">💵 উপশাখা আয়</a></li>
-            <li><a href="#" class="nav-link sub-link" data-page="annanno-income">💵 অন্যান্য আয়</a></li>
+            <li><a href="#" class="nav-link sub-link" data-page="annanno-income">💵 বিশেষ আয়</a></li>
             <li><a href="#" class="nav-link sub-link" data-page="byay-form">💸 ব্যয় ফরম</a></li>
             <li><a href="#" class="nav-link sub-link" data-page="mashik-ay-byay">📊 মাসিক আয়-ব্যয়</a></li>
           </ul>
         </li>
+        <li class="nav-group">
+          <a href="#" class="nav-link nav-group-toggle" id="zakatToggle">🌙 যাকাত <span class="caret">▾</span></a>
+          <ul class="nav-submenu" id="zakatSubmenu">
+            <li><a href="#" class="nav-link sub-link" data-page="zakat-ay">💵 যাকাত আয়</a></li>
+            <li><a href="#" class="nav-link sub-link" data-page="zakat-byay">💸 যাকাত ব্যয়</a></li>
+          </ul>
+        </li>
+        <li><a href="#" class="nav-link" data-page="manobik-sohayota">🤝 মানবিক সহায়তা</a></li>
+        <li><a href="#" class="nav-link" data-page="sticker">🖼️ স্টীকার</a></li>
         <li class="nav-group">
           <a href="#" class="nav-link nav-group-toggle" id="prakashonaToggle">📚 প্রকাশনা <span class="caret">▾</span></a>
           <ul class="nav-submenu" id="prakashonaSubmenu">
@@ -1159,28 +1168,60 @@
         </div>
       </section>
 
-      <!-- ================= অন্যান্য আয় ফরম ================= -->
+      <!-- ================= বিশেষ আয় (আগের "অন্যান্য আয়") ================= -->
       <section id="page-annanno-income" class="page">
-        <h2 class="page-title">অন্যান্য আয় ফরম</h2>
-
-        <div class="card">
-          <table class="dhajjo-table">
-            <thead><tr><th>তারিখ</th><th>আয়ের খাত</th><th>ক্রম</th><th>বিবরণ</th><th>পরিমাণ (৳)</th><th></th></tr></thead>
-            <tbody id="oaItemsBody"></tbody>
-          </table>
-          <button type="button" class="btn btn-outline btn-sm" id="oaAddRowBtn" style="margin-top:10px;">➕ নতুন সারি</button>
-
-          <div class="form-actions" style="margin-top:20px;">
-            <button type="button" class="btn btn-primary" id="oaSaveBtn">💾 সংরক্ষণ</button>
-            <button type="button" class="btn btn-primary" id="oaUpdateBtn">🔄 আপডেট</button>
-            <button type="button" class="btn btn-secondary" id="oaResetBtn">↺ রিসেট</button>
-            <button type="button" class="btn btn-outline" id="oaPrintBtn">🖨️ প্রিন্ট (রশিদ)</button>
+        <div class="page-header-row">
+          <h2 class="page-title">বিশেষ আয়</h2>
+          <div class="page-actions">
+            <button type="button" class="btn btn-outline toggle-btn" id="biFormToggleBtn">➕ বিশেষ আয় ফরম</button>
           </div>
         </div>
 
-        <div class="card list-card" style="margin-top:16px;">
-          <h3 class="sub-title">সাম্প্রতিক এন্ট্রি (ক্লিক করলে ফরমে লোড হবে)</h3>
-          <div id="oaList" class="simple-list"></div>
+        <div class="card" id="biFormCard" style="display:none; margin-bottom:20px;">
+          <h3 class="sub-title">বিশেষ আয় ফরম</h3>
+          <div class="form-group-row">
+            <div class="form-group">
+              <label id="biNoLabel"></label>
+              <input type="text" id="bi-no" disabled placeholder="সংরক্ষণের পর অটো তৈরি হবে">
+            </div>
+            <div class="form-group">
+              <label>তারিখ</label>
+              <input type="date" id="bi-date">
+            </div>
+          </div>
+
+          <div class="list-scroll">
+          <table class="dhajjo-table">
+            <thead><tr><th style="width:60px;">ক্রম</th><th>বিবরণ</th><th>পরিমাণ (৳)</th><th></th></tr></thead>
+            <tbody id="biItemsBody"></tbody>
+          </table>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" id="biAddRowBtn" style="margin-top:10px;">➕ নতুন সারি</button>
+
+          <hr class="divider">
+          <div class="txn-summary">
+            <div class="txn-summary-row">
+              <label for="biTotal">সর্বমোট :</label>
+              <input type="text" id="biTotal" class="txn-summary-box" readonly value="0">
+            </div>
+            <div class="txn-summary-row">
+              <label for="bi-medium">মাধ্যম :</label>
+              <input type="text" id="bi-medium" class="txn-summary-box" placeholder="মাধ্যম লিখুন" autocomplete="off">
+            </div>
+          </div>
+
+          <div class="form-actions" style="margin-top:20px;">
+            <button type="button" class="btn btn-primary" id="biSaveBtn">💾 সংরক্ষণ</button>
+            <button type="button" class="btn btn-secondary" id="biResetBtn">✖ বাতিল</button>
+          </div>
+        </div>
+
+        <div class="card list-card" style="margin-top:0;">
+          <div class="list-head">
+            <h3 class="sub-title" style="margin:0;">বিশেষ আয়ের তালিকা <span id="biCount" style="font-weight:400;color:#666;font-size:13px;"></span></h3>
+            <button type="button" class="btn btn-outline btn-sm" id="biListPrintBtn">🖨️ প্রিন্ট</button>
+          </div>
+          <div id="biList" class="list-scroll compact"><div class="no-result">লোড হচ্ছে...</div></div>
         </div>
       </section>
 
@@ -1189,55 +1230,55 @@
         <div class="page-header-row">
           <h2 class="page-title">ব্যয় ফরম</h2>
           <div class="page-actions">
-            <button type="button" class="btn btn-outline toggle-btn" id="byayFormToggleBtn">➕ ব্যয় ফরম</button>
+            <button type="button" class="btn btn-outline toggle-btn" id="byFormToggleBtn">➕ ব্যয় ফরম</button>
           </div>
         </div>
 
-        <!-- ================= ব্যয় ফরম (টগল) ================= -->
-        <div class="card" id="byayFormCard" style="display:none; margin-bottom:20px;">
+        <div class="card" id="byFormCard" style="display:none; margin-bottom:20px;">
           <h3 class="sub-title">ব্যয় ফরম</h3>
-          <input type="hidden" id="byay-id">
           <div class="form-group-row">
             <div class="form-group">
-              <label>ভাউচার নং</label>
-              <input type="text" id="byay-voucherNo" disabled placeholder="সংরক্ষণের পর অটো তৈরি হবে">
+              <label id="byNoLabel"></label>
+              <input type="text" id="by-no" disabled placeholder="সংরক্ষণের পর অটো তৈরি হবে">
             </div>
             <div class="form-group">
               <label>তারিখ</label>
-              <input type="date" id="byay-date">
+              <input type="date" id="by-date">
             </div>
-          </div>
-          <div class="form-group-row">
-            <div class="form-group">
-              <label>ব্যয়ের খাত</label>
-              <input type="text" id="byay-khat" placeholder="ব্যয়ের খাত লিখুন">
-            </div>
-            <div class="form-group">
-              <label>ক্রম</label>
-              <input type="text" id="byay-serial" placeholder="ক্রম লিখুন">
-            </div>
-          </div>
-          <div class="form-group">
-            <label>বিবরণ</label>
-            <textarea id="byay-description" rows="2" placeholder="ব্যয়ের বিবরণ লিখুন"></textarea>
-          </div>
-          <div class="form-group">
-            <label>পরিমাণ (৳)</label>
-            <input type="text" id="byay-amount" placeholder="টাকার পরিমাণ">
           </div>
 
-          <div class="form-actions">
-            <button type="button" class="btn btn-primary" id="byaySaveBtn">💾 সংরক্ষণ</button>
-            <button type="button" class="btn btn-secondary" id="byayResetBtn">↺ রিসেট</button>
+          <div class="list-scroll">
+          <table class="dhajjo-table">
+            <thead><tr><th style="width:60px;">ক্রম</th><th>বিবরণ</th><th>পরিমাণ (৳)</th><th></th></tr></thead>
+            <tbody id="byItemsBody"></tbody>
+          </table>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" id="byAddRowBtn" style="margin-top:10px;">➕ নতুন সারি</button>
+
+          <hr class="divider">
+          <div class="txn-summary">
+            <div class="txn-summary-row">
+              <label for="byTotal">সর্বমোট :</label>
+              <input type="text" id="byTotal" class="txn-summary-box" readonly value="0">
+            </div>
+            <div class="txn-summary-row">
+              <label for="by-medium">মাধ্যম :</label>
+              <input type="text" id="by-medium" class="txn-summary-box" placeholder="মাধ্যম লিখুন" autocomplete="off">
+            </div>
+          </div>
+
+          <div class="form-actions" style="margin-top:20px;">
+            <button type="button" class="btn btn-primary" id="bySaveBtn">💾 সংরক্ষণ</button>
+            <button type="button" class="btn btn-secondary" id="byResetBtn">✖ বাতিল</button>
           </div>
         </div>
 
-        <!-- ================= ব্যয় ভাউচার তালিকা ================= -->
         <div class="card list-card" style="margin-top:0;">
           <div class="list-head">
-            <h3 class="sub-title" style="margin:0;">ব্যয় ভাউচার তালিকা <span id="byayCount" style="font-weight:400;color:#666;font-size:13px;"></span></h3>
+            <h3 class="sub-title" style="margin:0;">ব্যয়ের তালিকা <span id="byCount" style="font-weight:400;color:#666;font-size:13px;"></span></h3>
+            <button type="button" class="btn btn-outline btn-sm" id="byListPrintBtn">🖨️ প্রিন্ট</button>
           </div>
-          <div id="byayList"><div class="no-result">লোড হচ্ছে...</div></div>
+          <div id="byList" class="list-scroll compact"><div class="no-result">লোড হচ্ছে...</div></div>
         </div>
       </section>
 
@@ -3227,6 +3268,240 @@
         </div>
       </section>
 
+      <!-- ================= যাকাত আয় ================= -->
+      <section id="page-zakat-ay" class="page">
+        <div class="page-header-row">
+          <h2 class="page-title">যাকাত আয়</h2>
+          <div class="page-actions">
+            <button type="button" class="btn btn-outline toggle-btn" id="zaFormToggleBtn">➕ যাকাত আয় ফরম</button>
+          </div>
+        </div>
+
+        <div class="card" id="zaFormCard" style="display:none; margin-bottom:20px;">
+          <h3 class="sub-title">যাকাত আয় ফরম</h3>
+          <div class="form-group-row">
+            <div class="form-group">
+              <label id="zaNoLabel"></label>
+              <input type="text" id="za-no" disabled placeholder="সংরক্ষণের পর অটো তৈরি হবে">
+            </div>
+            <div class="form-group">
+              <label>তারিখ</label>
+              <input type="date" id="za-date">
+            </div>
+          </div>
+
+          <div class="list-scroll">
+          <table class="dhajjo-table">
+            <thead><tr><th>যাকাত প্রদানকারীর নাম</th><th>ঠিকানা</th><th>মোবাইল নং</th><th>পরিমাণ (৳)</th><th></th></tr></thead>
+            <tbody id="zaItemsBody"></tbody>
+          </table>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" id="zaAddRowBtn" style="margin-top:10px;">➕ নতুন সারি</button>
+
+          <hr class="divider">
+          <div class="txn-summary">
+            <div class="txn-summary-row">
+              <label for="zaTotal">সর্বমোট :</label>
+              <input type="text" id="zaTotal" class="txn-summary-box" readonly value="0">
+            </div>
+            <div class="txn-summary-row">
+              <label for="za-medium">মাধ্যম :</label>
+              <input type="text" id="za-medium" class="txn-summary-box" placeholder="মাধ্যম লিখুন" autocomplete="off">
+            </div>
+          </div>
+
+          <div class="form-actions" style="margin-top:20px;">
+            <button type="button" class="btn btn-primary" id="zaSaveBtn">💾 সংরক্ষণ</button>
+            <button type="button" class="btn btn-secondary" id="zaResetBtn">✖ বাতিল</button>
+          </div>
+        </div>
+
+        <div class="card list-card" style="margin-top:0;">
+          <div class="list-head">
+            <h3 class="sub-title" style="margin:0;">যাকাত আয়ের তালিকা <span id="zaCount" style="font-weight:400;color:#666;font-size:13px;"></span></h3>
+            <button type="button" class="btn btn-outline btn-sm" id="zaListPrintBtn">🖨️ প্রিন্ট</button>
+          </div>
+          <div id="zaList" class="list-scroll compact"><div class="no-result">লোড হচ্ছে...</div></div>
+        </div>
+      </section>
+
+      <!-- ================= যাকাত ব্যয় ================= -->
+      <section id="page-zakat-byay" class="page">
+        <div class="page-header-row">
+          <h2 class="page-title">যাকাত ব্যয়</h2>
+          <div class="page-actions">
+            <button type="button" class="btn btn-outline toggle-btn" id="zbFormToggleBtn">➕ যাকাত ব্যয় ফরম</button>
+          </div>
+        </div>
+
+        <div class="card" id="zbFormCard" style="display:none; margin-bottom:20px;">
+          <h3 class="sub-title">যাকাত ব্যয় ফরম</h3>
+          <div class="form-group-row">
+            <div class="form-group">
+              <label id="zbNoLabel"></label>
+              <input type="text" id="zb-no" disabled placeholder="সংরক্ষণের পর অটো তৈরি হবে">
+            </div>
+            <div class="form-group">
+              <label>তারিখ</label>
+              <input type="date" id="zb-date">
+            </div>
+          </div>
+
+          <div class="list-scroll">
+          <table class="dhajjo-table">
+            <thead><tr><th style="width:60px;">ক্রম</th><th>বিবরণ</th><th>পরিমাণ (৳)</th><th></th></tr></thead>
+            <tbody id="zbItemsBody"></tbody>
+          </table>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" id="zbAddRowBtn" style="margin-top:10px;">➕ নতুন সারি</button>
+
+          <hr class="divider">
+          <div class="txn-summary">
+            <div class="txn-summary-row">
+              <label for="zbTotal">সর্বমোট :</label>
+              <input type="text" id="zbTotal" class="txn-summary-box" readonly value="0">
+            </div>
+            <div class="txn-summary-row">
+              <label for="zb-medium">মাধ্যম :</label>
+              <input type="text" id="zb-medium" class="txn-summary-box" placeholder="মাধ্যম লিখুন" autocomplete="off">
+            </div>
+          </div>
+
+          <div class="form-actions" style="margin-top:20px;">
+            <button type="button" class="btn btn-primary" id="zbSaveBtn">💾 সংরক্ষণ</button>
+            <button type="button" class="btn btn-secondary" id="zbResetBtn">✖ বাতিল</button>
+          </div>
+        </div>
+
+        <div class="card list-card" style="margin-top:0;">
+          <div class="list-head">
+            <h3 class="sub-title" style="margin:0;">যাকাত ব্যয়ের তালিকা <span id="zbCount" style="font-weight:400;color:#666;font-size:13px;"></span></h3>
+            <button type="button" class="btn btn-outline btn-sm" id="zbListPrintBtn">🖨️ প্রিন্ট</button>
+          </div>
+          <div id="zbList" class="list-scroll compact"><div class="no-result">লোড হচ্ছে...</div></div>
+        </div>
+      </section>
+
+      <!-- ================= মানবিক সহায়তা ================= -->
+      <section id="page-manobik-sohayota" class="page">
+        <div class="page-header-row">
+          <h2 class="page-title">মানবিক সহায়তা</h2>
+          <div class="page-actions">
+            <button type="button" class="btn btn-outline toggle-btn" id="msFormToggleBtn">➕ মানবিক সহায়তা ফরম</button>
+          </div>
+        </div>
+
+        <div class="card" id="msFormCard" style="display:none; margin-bottom:20px;">
+          <h3 class="sub-title">মানবিক সহায়তা ফরম</h3>
+          <div class="form-group-row">
+            <div class="form-group">
+              <label id="msNoLabel"></label>
+              <input type="text" id="ms-no" disabled placeholder="সংরক্ষণের পর অটো তৈরি হবে">
+            </div>
+            <div class="form-group">
+              <label>তারিখ</label>
+              <input type="date" id="ms-date">
+            </div>
+          </div>
+
+          <div class="list-scroll">
+          <table class="dhajjo-table">
+            <thead><tr><th style="width:60px;">ক্রম</th><th>বিবরণ</th><th>খাত</th><th>পরিমাণ (৳)</th><th></th></tr></thead>
+            <tbody id="msItemsBody"></tbody>
+          </table>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" id="msAddRowBtn" style="margin-top:10px;">➕ নতুন সারি</button>
+          <datalist id="msKhatList"><option value="শিক্ষা"><option value="চিকিৎসা"><option value="বিয়ে"><option value="ঘর ক্ষতিগ্রস্ত"><option value="দোকান/মার্কেট ক্ষতিগ্রস্ত"><option value="ভাড়া"><option value="সহায়তা"><option value="পরিবহন ক্রয়"><option value="ক্রীড়া"><option value="অনুদান"><option value="ত্রাণ"></datalist>
+
+          <hr class="divider">
+          <div class="txn-summary">
+            <div class="txn-summary-row">
+              <label for="msTotal">সর্বমোট :</label>
+              <input type="text" id="msTotal" class="txn-summary-box" readonly value="0">
+            </div>
+            <div class="txn-summary-row">
+              <label for="ms-medium">মাধ্যম :</label>
+              <input type="text" id="ms-medium" class="txn-summary-box" placeholder="মাধ্যম লিখুন" autocomplete="off">
+            </div>
+          </div>
+
+          <div class="form-actions" style="margin-top:20px;">
+            <button type="button" class="btn btn-primary" id="msSaveBtn">💾 সংরক্ষণ</button>
+            <button type="button" class="btn btn-secondary" id="msResetBtn">✖ বাতিল</button>
+          </div>
+        </div>
+
+        <div class="card list-card" style="margin-top:0;">
+          <div class="list-head">
+            <h3 class="sub-title" style="margin:0;">মানবিক সহায়তার তালিকা <span id="msCount" style="font-weight:400;color:#666;font-size:13px;"></span></h3>
+            <button type="button" class="btn btn-outline btn-sm" id="msListPrintBtn">🖨️ প্রিন্ট</button>
+          </div>
+          <div id="msList" class="list-scroll compact"><div class="no-result">লোড হচ্ছে...</div></div>
+        </div>
+      </section>
+
+      <!-- ================= স্টীকার ================= -->
+      <section id="page-sticker" class="page">
+        <div class="page-header-row">
+          <h2 class="page-title">স্টীকার</h2>
+          <div class="page-actions">
+            <button type="button" class="btn btn-outline toggle-btn" id="stkFormToggleBtn">➕ স্টীকার ফরম</button>
+          </div>
+        </div>
+
+        <div class="card" id="stkFormCard" style="display:none; margin-bottom:20px;">
+          <h3 class="sub-title">স্টীকার ফরম</h3>
+          <div class="form-group">
+            <label>কর্মসূচির নাম</label>
+            <input type="text" id="stk-title" placeholder="কর্মসূচির নাম লিখুন" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label>ডেলিগেট</label>
+            <input type="text" id="stk-delegate" placeholder="যেমন: রুকন, কর্মী" autocomplete="off">
+          </div>
+          <div class="form-group-row">
+            <div class="form-group">
+              <label>তারিখ</label>
+              <input type="date" id="stk-date">
+            </div>
+            <div class="form-group">
+              <label>দিন</label>
+              <input type="text" id="stk-day" placeholder="তারিখ দিলে অটো আসবে" autocomplete="off">
+            </div>
+            <div class="form-group">
+              <label>সময়</label>
+              <input type="time" id="stk-time">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>স্থান</label>
+            <input type="text" id="stk-venue" placeholder="স্থান লিখুন" autocomplete="off">
+          </div>
+          <div class="form-group-row">
+            <div class="form-group">
+              <label>প্রস্থ (Width) — ইঞ্চি</label>
+              <input type="number" id="stk-width" min="1" max="20" step="0.1" value="4" inputmode="decimal">
+            </div>
+            <div class="form-group">
+              <label>উচ্চতা (Height) — ইঞ্চি</label>
+              <input type="number" id="stk-height" min="1" max="20" step="0.1" value="4" inputmode="decimal">
+            </div>
+          </div>
+
+          <div class="form-actions" style="margin-top:20px;">
+            <button type="button" class="btn btn-primary" id="stkSaveBtn">🖼️ তৈরি করুন</button>
+            <button type="button" class="btn btn-secondary" id="stkResetBtn">✖ বাতিল</button>
+          </div>
+        </div>
+
+        <div class="card list-card" style="margin-top:0;">
+          <div class="list-head">
+            <h3 class="sub-title" style="margin:0;">স্টীকারের তালিকা <span id="stkCount" style="font-weight:400;color:#666;font-size:13px;"></span></h3>
+          </div>
+          <div id="stkList" class="list-scroll compact"><div class="no-result">লোড হচ্ছে...</div></div>
+        </div>
+      </section>
+
     </main>
   </div>
 
@@ -3704,6 +3979,17 @@
     <div class="off-total" id="mlprint-total"></div>
     <div class="off-sign"><div>প্রস্তুতকারক</div><div>সেক্রেটারি</div><div>আমীর</div></div>
     <p class="print-footer">@Am Shahed : 01605721296</p>
+  </div>
+
+  <!-- ================= স্টীকার প্রিভিউ ================= -->
+  <div id="stkPreviewModal" class="modal-overlay" style="display:none;" role="dialog" aria-modal="true">
+    <div class="modal-box" style="max-width:96vw; text-align:center;">
+      <img id="stkPreviewImg" alt="স্টীকার" style="max-width:100%; max-height:70vh; border:1px solid #ccc; border-radius:6px;">
+      <div class="form-actions" style="margin-top:14px; justify-content:center;">
+        <button type="button" class="btn btn-primary" id="stkPreviewShareBtn">📤 শেয়ার</button>
+        <button type="button" class="btn btn-secondary" id="stkPreviewCloseBtn">বন্ধ করুন</button>
+      </div>
+    </div>
   </div>
 
   <!-- ================= তালিকা প্রিন্ট পপআপ (নির্দিষ্ট মাস / বছর / সকল) ================= -->
