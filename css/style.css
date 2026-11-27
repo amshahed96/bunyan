@@ -965,7 +965,7 @@
 
 /* ---------- ৫. অফিসিয়াল প্রিন্ট ফরম্যাট ---------- */
 @media print {
-  @page { size: A4 portrait; margin: 0.5in; }
+  @page { margin: 0.5in; }
 
   html, body { font-family: 'Noto Sans Bengali', 'Kalpurush', Arial, sans-serif !important; color: #000 !important; }
 

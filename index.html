@@ -38,18 +38,18 @@
           </ul>
         </li>
         <li class="nav-group">
-          <a href="#" class="nav-link nav-group-toggle" id="upashakhaToggle">🏛️ উপশাখা <span class="caret">▾</span></a>
+          <a href="#" class="nav-link nav-group-toggle" id="upashakhaToggle"><span>🏛️ <span data-upname="">উপশাখা</span></span> <span class="caret">▾</span></a>
           <ul class="nav-submenu" id="upashakhaSubmenu">
-            <li><a href="#" class="nav-link sub-link" data-page="upashakha-entry">🧾 উপশাখা এন্ট্রি</a></li>
-            <li><a href="#" class="nav-link sub-link" data-page="upashakha-setup">⚙️ উপশাখা সেটাপ</a></li>
-            <li><a href="#" class="nav-link sub-link" data-page="upashakha-dhajjo">💰 উপশাখা ধার্য্য</a></li>
+            <li><a href="#" class="nav-link sub-link" data-page="upashakha-entry">🧾 <span data-upname=" এন্ট্রি">উপশাখা এন্ট্রি</span></a></li>
+            <li><a href="#" class="nav-link sub-link" data-page="upashakha-setup">⚙️ <span data-upname=" সেটাপ">উপশাখা সেটাপ</span></a></li>
+            <li><a href="#" class="nav-link sub-link" data-page="upashakha-dhajjo">💰 <span data-upname=" ধার্য্য">উপশাখা ধার্য্য</span></a></li>
           </ul>
         </li>
         <li class="nav-group">
           <a href="#" class="nav-link nav-group-toggle" id="baitulmalToggle">🏦 বায়তুলমাল <span class="caret">▾</span></a>
           <ul class="nav-submenu" id="baitulmalSubmenu">
             <li><a href="#" class="nav-link sub-link" data-page="jonoshokti-income">💵 জনশক্তি আয়</a></li>
-            <li><a href="#" class="nav-link sub-link" data-page="upashakha-income">💵 উপশাখা আয়</a></li>
+            <li><a href="#" class="nav-link sub-link" data-page="upashakha-income">💵 <span data-upname=" আয়">উপশাখা আয়</span></a></li>
             <li><a href="#" class="nav-link sub-link" data-page="annanno-income">💵 বিশেষ আয়</a></li>
             <li><a href="#" class="nav-link sub-link" data-page="byay-form">💸 ব্যয় ফরম</a></li>
             <li><a href="#" class="nav-link sub-link" data-page="mashik-ay-byay">📊 মাসিক আয়-ব্যয়</a></li>
@@ -120,7 +120,7 @@
           <div class="stat-card">
             <div class="stat-icon">🏘️</div>
             <div class="stat-value" id="stat-wardshakha">০</div>
-            <div class="stat-label">মোট ওয়ার্ড শাখা</div>
+            <div class="stat-label" id="stat-wardshakha-label">মোট ওয়ার্ড শাখা</div>
           </div>
           <div class="stat-card">
             <div class="stat-icon">🏢</div>
@@ -299,7 +299,10 @@
         <div class="card" id="memberListCard" style="margin-top:20px;">
           <div class="list-head">
             <h3 class="sub-title" style="margin:0;">সকল সদস্য তালিকা <span id="memberListCount" style="font-weight:400;color:#666;font-size:13px;"></span></h3>
-            <button type="button" class="icon-btn" id="memberListSearchBtn" title="সার্চ" aria-label="সার্চ">🔍</button>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <button type="button" class="btn btn-outline btn-sm" id="memberAllPrintBtn">🖨️ প্রিন্ট</button>
+              <button type="button" class="icon-btn" id="memberListSearchBtn" title="সার্চ" aria-label="সার্চ">🔍</button>
+            </div>
           </div>
           <div id="memberListSearchBox" class="list-search-box" style="display:none;">
             <input type="text" id="memberListSearchInput" class="list-search-input" placeholder="নাম বা মোবাইল নম্বর দিয়ে সার্চ করুন...">
@@ -544,10 +547,9 @@
               <label>মান</label>
               <select id="branch-level">
                 <option value="">নির্বাচন করুন</option>
-                <option value="উপজেলা / থানা">উপজেলা / থানা</option>
+                <option value="উপজেলা">উপজেলা</option>
                 <option value="পৌরসভা">পৌরসভা</option>
                 <option value="ইউনিয়ন">ইউনিয়ন</option>
-                <option value="ওয়ার্ড (পৌরসভা)">ওয়ার্ড (পৌরসভা)</option>
                 <option value="ওয়ার্ড">ওয়ার্ড</option>
                 <option value="ইউনিট">ইউনিট</option>
               </select>
@@ -664,7 +666,7 @@
       <!-- ================= উপশাখা এন্ট্রি ফরম ================= -->
       <section id="page-upashakha-entry" class="page">
         <div class="page-header-row">
-          <h2 class="page-title">উপশাখা এন্ট্রি</h2>
+          <h2 class="page-title"><span data-upname=" এন্ট্রি">উপশাখা এন্ট্রি</span></h2>
           <div class="page-actions">
             <button type="button" class="btn btn-outline toggle-btn" id="uentryFormToggleBtn">➕ উপশাখা এন্ট্রি ফরম</button>
           </div>
@@ -683,7 +685,7 @@
               <label>মান</label>
               <select id="uentry-level">
                 <option value="">নির্বাচন করুন</option>
-                <option value="উপজেলা / থানা">উপজেলা / থানা</option>
+                <option value="উপজেলা">উপজেলা</option>
                 <option value="পৌরসভা">পৌরসভা</option>
                 <option value="ইউনিয়ন">ইউনিয়ন</option>
                 <option value="ওয়ার্ড (পৌরসভা)">ওয়ার্ড (পৌরসভা)</option>
@@ -710,7 +712,7 @@
       </section>
 
       <section id="page-upashakha-setup" class="page">
-        <h2 class="page-title">উপশাখা সেটাপ</h2>
+        <h2 class="page-title"><span data-upname=" সেটাপ">উপশাখা সেটাপ</span></h2>
 
         <div class="card">
           <div class="form-group">
@@ -777,7 +779,7 @@
       <!-- ================= উপশাখা ধার্য্য পেজ ================= -->
       <section id="page-upashakha-dhajjo" class="page">
         <div class="page-header-row">
-          <h2 class="page-title">উপশাখা ধার্য্য</h2>
+          <h2 class="page-title"><span data-upname=" ধার্য্য">উপশাখা ধার্য্য</span></h2>
           <div class="page-actions">
             <button type="button" class="btn btn-outline" id="nisabIncreaseToggleBtn">📈 নিসাব বৃদ্ধি ফরম</button>
           </div>
@@ -1027,7 +1029,7 @@
       <!-- ================= উপশাখা আয় ফরম ================= -->
       <section id="page-upashakha-income" class="page">
         <div class="page-header-row">
-          <h2 class="page-title">উপশাখা আয়</h2>
+          <h2 class="page-title"><span data-upname=" আয়">উপশাখা আয়</span></h2>
           <div class="page-actions">
             <button type="button" class="btn btn-outline" id="uiReportToggleBtn">📊 রিপোর্ট</button>
           </div>
@@ -1049,7 +1051,7 @@
                 <label>উপশাখার মান</label>
                 <select id="urep-level">
                   <option value="">সকল</option>
-                  <option value="উপজেলা / থানা">উপজেলা / থানা</option>
+                  <option value="উপজেলা">উপজেলা</option>
                   <option value="পৌরসভা">পৌরসভা</option>
                   <option value="ইউনিয়ন">ইউনিয়ন</option>
                   <option value="ওয়ার্ড (পৌরসভা)">ওয়ার্ড (পৌরসভা)</option>
@@ -3979,6 +3981,31 @@
     <div class="off-total" id="mlprint-total"></div>
     <div class="off-sign"><div>প্রস্তুতকারক</div><div>সেক্রেটারি</div><div>আমীর</div></div>
     <p class="print-footer">@Am Shahed : 01605721296</p>
+  </div>
+
+  <!-- ================= সদস্য তালিকা প্রিন্ট পপআপ (শাখা + মান, সব কলামসহ) ================= -->
+  <div id="memberAllPrintModal" class="modal-overlay" style="display:none;" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 class="sub-title">সদস্য তালিকা প্রিন্ট</h3>
+      <div class="form-group">
+        <label>শাখা</label>
+        <select id="map-branch"><option value="">নির্বাচন করুন</option></select>
+      </div>
+      <div class="form-group">
+        <label>মান</label>
+        <select id="map-maan">
+          <option value="">নির্বাচন করুন</option>
+          <option value="রুকন">রুকন</option>
+          <option value="অগ্রসর কর্মী">অগ্রসর কর্মী</option>
+          <option value="কর্মী">কর্মী</option>
+          <option value="সহযোগী সদস্য">সহযোগী সদস্য</option>
+        </select>
+      </div>
+      <div class="form-actions" style="margin-top:16px;">
+        <button type="button" class="btn btn-primary" id="mapPrintBtn">🖨️ প্রিন্ট</button>
+        <button type="button" class="btn btn-secondary" id="mapCancelBtn">✖ বাতিল</button>
+      </div>
+    </div>
   </div>
 
   <!-- ================= স্টীকার প্রিভিউ ================= -->

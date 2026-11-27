@@ -38,6 +38,7 @@ document.addEventListener('DOMContentLoaded', function () {
     initMainZone();
     initTransferredList();
     initMemberListPrint();
+    initMemberAllPrint_();
     initFormToggles();
     initPeriodPrintModal_();
     setMemberFormMode('new');
@@ -67,6 +68,7 @@ document.addEventListener('DOMContentLoaded', function () {
           populateSimpleUpashakhaSelect('pb-upashakha-picker', true);
           populateSimpleUpashakhaSelect('ei-branch', true);
           populateSimpleUpashakhaSelect('mlp-branch', true);
+          populateSimpleUpashakhaSelect('map-branch', true);
           populateSimpleUpashakhaSelect('jrep-branch', true);
           populateSimpleUpashakhaSelect('urepInd-upashakha', false);
         }
@@ -200,7 +202,7 @@ document.addEventListener('DOMContentLoaded', function () {
     + ".off-total{font-size:12px;font-weight:700;margin:8px 0;}"
     + ".off-sign{display:flex;justify-content:space-between;margin-top:56px;font-size:12px;}"
     + ".off-sign div{width:28%;text-align:center;border-top:1px solid #000;padding-top:3px;}"
-    + "@page{size:A4;margin:0.5in;}";
+    + "@page{margin:0.5in;}";
 
   // মোবাইল ব্রাউজারে (বিশেষত অ্যাপস স্ক্রিপ্টের ভেতরের iframe থেকে) সরাসরি window.print()
   // কল করলে অনেক সময় প্রিভিউ ঠিক দেখালেও আসল প্রিন্ট আউটপুট ফাঁকা আসে। এড়াতে প্রিন্ট
@@ -230,7 +232,7 @@ document.addEventListener('DOMContentLoaded', function () {
     printWin.document.open();
     printWin.document.write(
       '<!DOCTYPE html><html><head><meta charset="utf-8"><title>প্রিন্ট</title>' +
-      '<style>' + PRINT_WINDOW_CSS + '</style></head><body>' + onePrintFooter_(src.innerHTML) + '</body></html>'
+      '<style>' + PRINT_WINDOW_CSS + '</style></head><body>' + upConv_(onePrintFooter_(src.innerHTML)) + '</body></html>'
     );
     printWin.document.close();
 
@@ -472,11 +474,126 @@ document.addEventListener('DOMContentLoaded', function () {
   // ==================== হেডার / ফুটার - শাখার তথ্য ====================
   let _mainBranchLevel = '';
 
+  // পুরনো মান-নাম নতুন নামে রূপান্তর ("উপজেলা / থানা" → "উপজেলা", "ওয়ার্ড (পৌরসভা)" → "ওয়ার্ড")
+  function normLevel_(l) {
+    const v = String(l || '').trim();
+    if (v === 'উপজেলা / থানা' || v === 'উপজেলা/থানা' || v === 'থানা') return 'উপজেলা';
+    if (v === 'ওয়ার্ড (পৌরসভা)') return 'ওয়ার্ড';
+    return v;
+  }
+
+  // শাখার মান অনুযায়ী "উপশাখা" মেনুর নাম
+  const UPASHAKHA_MENU_NAMES_ = { 'উপজেলা': 'ইউনিয়ন', 'পৌরসভা': 'ওয়ার্ড', 'ইউনিয়ন': 'ওয়ার্ড', 'ওয়ার্ড': 'ইউনিট' };
+
+  // বর্তমান নাম ("উপশাখা" / "ইউনিয়ন" / "ওয়ার্ড" / "ইউনিট")
+  let _upName_ = 'উপশাখা';
+  let _upObserver_ = null;
+  const _upTextMap_ = new WeakMap();   // টেক্সট নোড → { orig, conv }
+  const _upAttrMap_ = new WeakMap();   // এলিমেন্ট → { attr: { orig, conv } }
+  const UP_ATTRS_ = ['placeholder', 'title', 'aria-label'];
+
+  // "উপশাখা" → নাম, "উপশাখার" → নামের (ইউনিয়নের / ওয়ার্ডের / ইউনিটের)
+  function upConv_(str) {
+    if (_upName_ === 'উপশাখা' || str == null) return str;
+    return String(str).replace(/উপশাখা(র)?/g, function (m, r) { return r ? _upName_ + 'ের' : _upName_; });
+  }
+
+  function upFixText_(node) {
+    const entry = _upTextMap_.get(node);
+    // অন্য কোড লেখা বদলে দিলে নতুন লেখাকেই আসল ধরা হয়
+    const orig = (entry && node.nodeValue === entry.conv) ? entry.orig : node.nodeValue;
+    if (orig.indexOf('উপশাখা') === -1) { if (entry) _upTextMap_.delete(node); return; }
+    const conv = upConv_(orig);
+    _upTextMap_.set(node, { orig: orig, conv: conv });
+    if (node.nodeValue !== conv) node.nodeValue = conv;
+  }
+
+  function upFixAttrs_(el) {
+    UP_ATTRS_.forEach(function (attr) {
+      if (!el.hasAttribute || !el.hasAttribute(attr)) return;
+      const cur = el.getAttribute(attr);
+      const store = _upAttrMap_.get(el) || {};
+      const entry = store[attr];
+      const orig = (entry && cur === entry.conv) ? entry.orig : cur;
+      if (orig.indexOf('উপশাখা') === -1) { if (entry) delete store[attr]; return; }
+      const conv = upConv_(orig);
+      store[attr] = { orig: orig, conv: conv };
+      _upAttrMap_.set(el, store);
+      if (cur !== conv) el.setAttribute(attr, conv);
+    });
+  }
+
+  function upFixTree_(root) {
+    if (!root) return;
+    if (root.nodeType === 3) { upFixText_(root); return; }
+    if (root.nodeType !== 1) return;
+    const skip = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1 };
+    if (skip[root.nodeName]) return;
+    upFixAttrs_(root);
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
+      acceptNode: function (n) {
+        if (n.nodeType === 1 && skip[n.nodeName]) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    const nodes = [];
+    let n = walker.nextNode();
+    while (n) { nodes.push(n); n = walker.nextNode(); }
+    nodes.forEach(function (x) { if (x.nodeType === 3) upFixText_(x); else upFixAttrs_(x); });
+  }
+
+  function upObserve_() {
+    if (!_upObserver_) {
+      _upObserver_ = new MutationObserver(function (records) {
+        _upObserver_.disconnect();
+        records.forEach(function (r) {
+          if (r.type === 'childList') r.addedNodes.forEach(upFixTree_);
+          else if (r.type === 'characterData') upFixText_(r.target);
+          else if (r.type === 'attributes') upFixAttrs_(r.target);
+        });
+        _upObserver_.takeRecords();
+        upObserve_();
+      });
+    }
+    _upObserver_.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: UP_ATTRS_ });
+  }
+
+  // শাখার মান অনুযায়ী সব জায়গার "উপশাখা" শব্দ (মেনু, ফরমের লেবেল, টেবিলের হেডার, বার্তা, প্রিন্ট) বদলে দেয়
+  // ড্যাশবোর্ডের উপশাখা-কার্ড: শাখার মান অনুযায়ী নাম ও সংখ্যা
+  // উপজেলা → ইউনিয়ন, পৌরসভা/ইউনিয়ন → ওয়ার্ড, ওয়ার্ড → ইউনিট
+  let _homeStats_ = null;
+  function updateSubBranchCard_() {
+    const name = UPASHAKHA_MENU_NAMES_[normLevel_(_mainBranchLevel)] || 'ওয়ার্ড';
+    const label = document.getElementById('stat-wardshakha-label');
+    if (label) label.textContent = 'মোট ' + name + ' শাখা';
+    if (!_homeStats_) return;
+    const count = name === 'ইউনিয়ন' ? _homeStats_.totalUnionShakha : (name === 'ইউনিট' ? _homeStats_.totalUnit : _homeStats_.totalWardShakha);
+    document.getElementById('stat-wardshakha').textContent = toBnNumber(count || 0);
+  }
+
+  function applyUpashakhaMenuName_() {
+    _upName_ = UPASHAKHA_MENU_NAMES_[normLevel_(_mainBranchLevel)] || 'উপশাখা';
+    updateSubBranchCard_();
+    if (_upObserver_) _upObserver_.disconnect();
+    upFixTree_(document.body);
+    if (_upObserver_) _upObserver_.takeRecords();
+    upObserve_();
+  }
+
+  // confirm / alert-এর বার্তাতেও একই নাম
+  (function () {
+    const _confirm = window.confirm.bind(window);
+    const _alert = window.alert.bind(window);
+    window.confirm = function (m) { return _confirm(upConv_(m)); };
+    window.alert = function (m) { return _alert(upConv_(m)); };
+  })();
+
   function loadBranchInfo() {
     google.script.run
       .withSuccessHandler(function (res) {
         if (res.success) {
           const d = res.data;
+          d.level = normLevel_(d.level);
           if (d.name) {
             document.getElementById('headerBranchName').textContent = d.name;
           }
@@ -484,6 +601,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
           _mainBranchName = d.name || '';
           _mainBranchLevel = d.level || '';
+          applyUpashakhaMenuName_();
           loadUpashakhaListForSelects();
           updateUpashakhaZoneVisibility();
 
@@ -534,10 +652,6 @@ document.addEventListener('DOMContentLoaded', function () {
           renderZoneView_();
           populateMemberZoneSelect();
 
-          document.getElementById('branch-level').addEventListener('change', function () {
-            _mainBranchLevel = this.value;
-            updateUpashakhaZoneVisibility();
-          });
         }
       })
       .withFailureHandler(function (err) {
@@ -549,7 +663,7 @@ document.addEventListener('DOMContentLoaded', function () {
   function updateUpashakhaZoneVisibility() {
     const section = document.getElementById('upashakhaZoneSection');
     if (!section) return;
-    const showZones = (_mainBranchLevel === 'উপজেলা / থানা' || _mainBranchLevel === 'পৌরসভা');
+    const showZones = (normLevel_(_mainBranchLevel) === 'উপজেলা' || _mainBranchLevel === 'পৌরসভা');
     section.style.display = showZones ? 'block' : 'none';
   }
 
@@ -589,7 +703,8 @@ document.addEventListener('DOMContentLoaded', function () {
           document.getElementById('stat-agroshor').textContent = toBnNumber(d.totalAgroshorKormi);
           document.getElementById('stat-kormi').textContent = toBnNumber(d.totalKormi);
           document.getElementById('stat-sohojogi').textContent = toBnNumber(d.totalSohojogi);
-          document.getElementById('stat-wardshakha').textContent = toBnNumber(d.totalWardShakha);
+          _homeStats_ = d;
+          updateSubBranchCard_();
           document.getElementById('stat-unit').textContent = toBnNumber(d.totalUnit);
           document.getElementById('stat-boi').textContent = toBnNumber(d.totalBoi);
         } else {
@@ -704,10 +819,12 @@ document.addEventListener('DOMContentLoaded', function () {
     return escapeHtml(s).replace(/"/g, '&quot;');
   }
 
-  function renderBranchView_() {
+  function renderBranchView_(levelOverride) {
     const el = document.getElementById('branchViewBody');
-    const d = _branchViewData;
-    if (!d || !(d.name || d.level || d.address || d.phone || d.email || d.logoUrl || d.symbolUrl)) {
+    const base = _branchViewData || {};
+    // ফরমে মান বদলালে কার্ডেও সেই মান দেখানো হয় (সংরক্ষণের আগেই)
+    const d = (levelOverride === undefined) ? base : Object.assign({}, base, { level: levelOverride });
+    if (!(d.name || d.level || d.address || d.phone || d.email || d.logoUrl || d.symbolUrl)) {
       el.innerHTML = '<div class="no-result">এখনো শাখার তথ্য দেওয়া হয়নি</div>';
       return;
     }
@@ -757,6 +874,14 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   function bindBranchListActions_() {
+    // ---- শাখার মান বদলালে মেনুর নাম, লেবেল ও কার্ড সঙ্গে সঙ্গে বদলাবে ----
+    document.getElementById('branch-level').addEventListener('change', function () {
+      _mainBranchLevel = this.value;
+      applyUpashakhaMenuName_();
+      updateUpashakhaZoneVisibility();
+      renderBranchView_(this.value);
+    });
+
     // ---- শাখা তথ্য ----
     document.getElementById('bvEditBtn').addEventListener('click', function () {
       const d = _branchViewData || {};
@@ -4917,7 +5042,7 @@ document.addEventListener('DOMContentLoaded', function () {
     printWin.document.open();
     printWin.document.write(
       '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + title + '</title>'
-      + '<style>' + PRINT_WINDOW_CSS + MREP_PRINT_EXTRA_CSS + '</style></head><body>' + onePrintFooter_(bodyHtml) + '</body></html>'
+      + '<style>' + PRINT_WINDOW_CSS + MREP_PRINT_EXTRA_CSS + '</style></head><body>' + upConv_(onePrintFooter_(bodyHtml)) + '</body></html>'
     );
     printWin.document.close();
 
@@ -7368,6 +7493,60 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     document.getElementById('mlpLoadBtn').addEventListener('click', loadMlpList);
     document.getElementById('mlpPrintBtn').addEventListener('click', printMlpList);
+  }
+
+  // ==================== সদস্য তালিকার ওপরের প্রিন্ট বাটন (পপআপে শাখা + মান, সব কলামসহ) ====================
+  function initMemberAllPrint_() {
+    const $ = function (id) { return document.getElementById(id); };
+    const modal = $('memberAllPrintModal');
+    const close = function () { modal.style.display = 'none'; };
+
+    $('memberAllPrintBtn').addEventListener('click', function () { modal.style.display = 'flex'; });
+    $('mapCancelBtn').addEventListener('click', close);
+    modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
+
+    $('mapPrintBtn').addEventListener('click', function () {
+      const branch = $('map-branch').value;
+      const maan = $('map-maan').value;
+      if (!branch || !maan) { showToast('অনুগ্রহ করে শাখা ও মান নির্বাচন করুন', 'error'); return; }
+      const btn = $('mapPrintBtn');
+      btn.disabled = true;
+      google.script.run
+        .withSuccessHandler(function (res) {
+          btn.disabled = false;
+          if (!res.success) { showToast('তথ্য লোড করতে সমস্যা হয়েছে', 'error'); return; }
+          const list = (res.data || []).filter(function (m) { return m.branch === branch && m.maan === maan; });
+          if (!list.length) { showToast('এই শাখা ও মানে কোনো সদস্য পাওয়া যায়নি', 'error'); return; }
+          close();
+          printMemberAll_(list, branch, maan);
+        })
+        .withFailureHandler(function (err) { btn.disabled = false; showToast('সমস্যা হয়েছে: ' + err.message, 'error'); })
+        .getAllMembers();
+    });
+  }
+
+  function printMemberAll_(list, branch, maan) {
+    document.getElementById('mlprint-orgName').textContent = document.getElementById('headerBranchName').textContent;
+    const subParts = [_mainBranchLevel, (_branchViewData && _branchViewData.address) || ''].filter(Boolean);
+    const subEl = document.getElementById('mlprint-sub');
+    subEl.textContent = subParts.join(' | ');
+    subEl.style.display = subParts.length ? 'block' : 'none';
+    document.getElementById('mlprint-meta').textContent = 'শাখা: ' + branch + '   |   মান: ' + maan;
+    document.getElementById('mlprint-date').textContent = 'তারিখ: ' + new Date().toLocaleDateString('bn-BD', { year: 'numeric', month: 'long', day: 'numeric' });
+
+    // সব কলাম: ক্রম, নাম, মোবাইল, শাখা, মান, অঞ্চল, সদস্য হওয়ার তারিখ, পেশা, ঠিকানা
+    let rows = '<thead><tr><th class="col-serial">ক্রম</th><th>নাম</th><th>মোবাইল নং</th><th>শাখা</th><th>মান</th><th>অঞ্চলের নাম</th><th>সদস্য হওয়ার তারিখ</th><th>পেশা</th><th>ঠিকানা</th></tr></thead><tbody>';
+    list.forEach(function (m, idx) {
+      rows += '<tr><td class="col-serial">' + toBnNumber(idx + 1) + '</td><td>' + escapeHtml(m.name) + '</td><td>' + escapeHtml(m.mobile || '—')
+        + '</td><td>' + escapeHtml(m.branch || '—') + '</td><td>' + escapeHtml(m.maan || '—') + '</td><td>' + escapeHtml(m.zone || '—')
+        + '</td><td>' + escapeHtml(m.joinDate || '—') + '</td><td>' + escapeHtml(m.profession || '—') + '</td><td>' + escapeHtml(m.address || '—') + '</td></tr>';
+    });
+    const table = document.getElementById('mlprint-table');
+    table.innerHTML = rows + '</tbody>';
+    table.style.fontSize = '11px';
+    document.getElementById('mlprint-total').textContent = 'মোট সদস্য: ' + toBnNumber(list.length) + ' জন';
+    printViaWindow('memberListPrintTemplate');
+    table.style.fontSize = ''; // টেমপ্লেট অন্য প্রিন্টে আগের মতো থাকবে
   }
 
   function loadMlpList() {

@@ -159,7 +159,7 @@ function getBranchInfo() {
       success: true,
       data: {
         name: row[0] || '',
-        level: row[1] || '',
+        level: normLevel_(row[1]),
         address: row[2] || '',
         phone: row[3] || '',
         email: row[4] || '',
@@ -265,12 +265,14 @@ function getDashboardStats() {
     }
 
     const upashakhaSheet = ss.getSheetByName(SHEET_NAMES.UPASHAKHA);
-    let totalWardShakha = 0, totalUnit = 0;
+    let totalWardShakha = 0, totalUnit = 0, totalUnionShakha = 0;
     if (upashakhaSheet && upashakhaSheet.getLastRow() > 1) {
       const levelCol = upashakhaSheet.getRange(2, 3, upashakhaSheet.getLastRow() - 1, 1).getValues();
       levelCol.forEach(function (row) {
-        if (row[0] === 'ওয়ার্ড') totalWardShakha++;
-        else if (row[0] === 'ইউনিট') totalUnit++;
+        const lv = normLevel_(row[0]);
+        if (lv === 'ওয়ার্ড') totalWardShakha++;
+        else if (lv === 'ইউনিট') totalUnit++;
+        else if (lv === 'ইউনিয়ন') totalUnionShakha++;
       });
     }
     const totalBoi = countDataRows_(SHEET_NAMES.BOI);
@@ -285,6 +287,7 @@ function getDashboardStats() {
         totalKormi: totalKormi,
         totalSohojogi: totalSohojogi,
         totalWardShakha: totalWardShakha,
+        totalUnionShakha: totalUnionShakha,
         totalUnit: totalUnit,
         totalBoi: totalBoi
       }
@@ -295,6 +298,14 @@ function getDashboardStats() {
 }
 
 // ================== জনশক্তি: সদস্য ফরম ==================
+/** পুরনো মান-নাম নতুন নামে রূপান্তর ("উপজেলা / থানা" → "উপজেলা", "ওয়ার্ড (পৌরসভা)" → "ওয়ার্ড") */
+function normLevel_(v) {
+  v = String(v || '').trim();
+  if (v === 'উপজেলা / থানা' || v === 'উপজেলা/থানা' || v === 'থানা') return 'উপজেলা';
+  if (v === 'ওয়ার্ড (পৌরসভা)') return 'ওয়ার্ড';
+  return v;
+}
+
 function getAllMembers() {
   try {
     const sheet = getOrCreateSheet_(SHEET_NAMES.JONOSHOKTI, JONOSHOKTI_HEADERS);
@@ -786,7 +797,7 @@ function getAllUpashakha() {
         let data = {};
         try { data = JSON.parse(r[3] || '{}'); } catch (e) { data = {}; }
         return {
-          id: r[0], name: r[1], level: r[2],
+          id: r[0], name: r[1], level: normLevel_(r[2]),
           amirName: data.amir ? data.amir.name : '',
           amirMobile: data.amir ? data.amir.mobile : ''
         };
@@ -826,7 +837,7 @@ function getUpashakhaById(id) {
         try { data = JSON.parse(rows[i][3] || '{}'); } catch (e) { data = {}; }
         return {
           success: true,
-          data: { id: rows[i][0], name: rows[i][1], level: rows[i][2], details: data }
+          data: { id: rows[i][0], name: rows[i][1], level: normLevel_(rows[i][2]), details: data }
         };
       }
     }
