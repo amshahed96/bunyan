@@ -967,6 +967,7 @@ function saveUpashakhaUnit(upashakhaId, unit) {
       const clean = {
         id: unit.id || ('T' + new Date().getTime()),
         name: String(unit.name).trim(),
+        area: String(unit.area || '').trim(),
         presidentId: unit.presidentId || '', presidentName: unit.presidentName || '', presidentMobile: unit.presidentMobile || '',
         secretaryId: unit.secretaryId || '', secretaryName: unit.secretaryName || '', secretaryMobile: unit.secretaryMobile || ''
       };

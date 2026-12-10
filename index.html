@@ -743,9 +743,11 @@
 
       <!-- ================= সাব উপশাখা (ইউনিট) পেজ ================= -->
       <section id="page-sub-upashakha" class="page">
-        <h2 class="page-title"><span id="subUpPageTitle">ইউনিট সেটাপ</span></h2>
-        <div class="toggle-bar">
-          <button type="button" class="btn btn-outline toggle-btn" id="subupFormToggleBtn">➕ <span id="subUpBtnLabel">ইউনিট</span> ফরম</button>
+        <div class="page-header-row">
+          <h2 class="page-title"><span id="subUpPageTitle">ইউনিট সেটাপ</span></h2>
+          <div class="page-actions">
+            <button type="button" class="btn btn-outline toggle-btn" id="subupFormToggleBtn">➕ <span id="subUpBtnLabel">ইউনিট</span> ফরম</button>
+          </div>
         </div>
 
         <div class="card" id="subupFormCard" style="display:none; margin-bottom:20px;">
@@ -760,6 +762,10 @@
               <label id="upunit-name-label">ইউনিটের নাম</label>
               <input type="text" id="upunit-name" placeholder="নাম লিখুন">
             </div>
+          </div>
+          <div class="form-group">
+            <label>এরিয়া</label>
+            <input type="text" id="upunit-area" placeholder="এরিয়া লিখুন">
           </div>
           <div class="form-group-row">
             <div class="form-group">
@@ -790,11 +796,10 @@
         <div class="card list-card" id="subupListCard" style="margin-top:0;">
           <div class="list-head">
             <h3 class="sub-title" style="margin:0;"><span id="subUpListTitle">ইউনিটের তালিকা</span> <span id="upunitCount" style="font-weight:400;color:#666;font-size:13px;"></span></h3>
-            <button type="button" class="btn btn-outline btn-sm" id="subupPrintBtn">🖨️ প্রিন্ট</button>
-          </div>
-          <div class="form-group" style="max-width:340px;">
-            <label>ফিল্টার</label>
-            <select id="subup-filter"><option value="">সকল</option></select>
+            <div style="display:flex; align-items:center; gap:8px; flex:0 0 auto;">
+              <select id="subup-filter" aria-label="ফিল্টার" style="width:auto; min-width:140px; max-width:220px;"><option value="">সকল</option></select>
+              <button type="button" class="btn btn-outline btn-sm" id="subupPrintBtn">🖨️ প্রিন্ট</button>
+            </div>
           </div>
           <div id="upunitList"><div class="no-result">লোড হচ্ছে...</div></div>
         </div>

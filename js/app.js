@@ -2506,7 +2506,7 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   function resetUnitForm_(keepUpashakha) {
-    ['upunit-id', 'upunit-name', 'upunit-president-mobile', 'upunit-secretary-mobile'].forEach(function (id) {
+    ['upunit-id', 'upunit-name', 'upunit-area', 'upunit-president-mobile', 'upunit-secretary-mobile'].forEach(function (id) {
       const el = document.getElementById(id); if (el) el.value = '';
     });
     ['upunit-president', 'upunit-secretary'].forEach(function (id) {
@@ -2531,6 +2531,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const unit = {
       id: editId,
       name: name,
+      area: document.getElementById('upunit-area').value.trim(),
       presidentId: pId, presidentName: p.name, presidentMobile: p.mobile,
       secretaryId: sId, secretaryName: s.name, secretaryMobile: s.mobile
     };
@@ -2583,9 +2584,10 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     countEl.textContent = '(মোট ' + toBnNumber(rows.length) + 'টি)';
     const n = subUnitName_();
-    let html = '<div class="list-scroll compact"><table class="dhajjo-table"><thead><tr><th>ক্রম</th><th>' + escapeHtml(_upName_) + '</th><th>' + escapeHtml(upGen_(n)) + ' নাম</th><th>সভাপতির নাম</th><th>মোবাইল নং</th><th>সেক্রেটারী</th><th>মোবাইল নং</th><th>অ্যাকশন</th></tr></thead><tbody>';
+    let html = '<div class="list-scroll compact"><table class="dhajjo-table"><thead><tr><th>ক্রম</th><th>' + escapeHtml(_upName_) + '</th><th>' + escapeHtml(upGen_(n)) + ' নাম</th><th>এরিয়া</th><th>সভাপতির নাম</th><th>মোবাইল নং</th><th>সেক্রেটারী</th><th>মোবাইল নং</th><th>অ্যাকশন</th></tr></thead><tbody>';
     rows.forEach(function (u, idx) {
       html += '<tr><td>' + toBnNumber(idx + 1) + '</td><td>' + escapeHtml(u.upashakhaName) + '</td><td>' + escapeHtml(u.name) + '</td>' +
+        '<td>' + escapeHtml(u.area || '—') + '</td>' +
         '<td>' + escapeHtml(u.presidentName || '—') + '</td><td>' + escapeHtml(u.presidentMobile || '—') + '</td>' +
         '<td>' + escapeHtml(u.secretaryName || '—') + '</td><td>' + escapeHtml(u.secretaryMobile || '—') + '</td>' +
         '<td><button type="button" class="icon-btn" data-act="edit" data-idx="' + idx + '" title="এডিট" aria-label="এডিট">✏️</button> ' +
@@ -2603,9 +2605,9 @@ document.addEventListener('DOMContentLoaded', function () {
     const fSel = document.getElementById('subup-filter');
     const fText = fSel.value ? (_upName_ + ': ' + fSel.options[fSel.selectedIndex].textContent) : ('সকল ' + _upName_);
     printOfficialList_(upGen_(n) + ' তালিকা', fText,
-      ['ক্রম', _upName_, upGen_(n) + ' নাম', 'সভাপতি', 'মোবাইল', 'সেক্রেটারী', 'মোবাইল'],
+      ['ক্রম', _upName_, upGen_(n) + ' নাম', 'এরিয়া', 'সভাপতি', 'মোবাইল', 'সেক্রেটারী', 'মোবাইল'],
       rows.map(function (u, i) {
-        return [toBnNumber(i + 1), u.upashakhaName, u.name, u.presidentName || '—', u.presidentMobile || '—', u.secretaryName || '—', u.secretaryMobile || '—'];
+        return [toBnNumber(i + 1), u.upashakhaName, u.name, u.area || '—', u.presidentName || '—', u.presidentMobile || '—', u.secretaryName || '—', u.secretaryMobile || '—'];
       }),
       'মোট ' + upGen_(n).replace(/র$/, '') + ': ' + toBnNumber(rows.length) + 'টি');
   }
@@ -2618,6 +2620,7 @@ document.addEventListener('DOMContentLoaded', function () {
     up.value = u.upashakhaId;
     up.disabled = true;   // এডিটে উপশাখা বদলানো যাবে না
     document.getElementById('upunit-name').value = u.name || '';
+    document.getElementById('upunit-area').value = u.area || '';
     document.getElementById('upunit-president').value = u.presidentId || '';
     document.getElementById('upunit-president-mobile').value = u.presidentMobile || '';
     document.getElementById('upunit-secretary').value = u.secretaryId || '';
@@ -2650,6 +2653,7 @@ document.addEventListener('DOMContentLoaded', function () {
       (document.getElementById('headerBranchName').textContent || '').trim(),
       u.upashakhaName ? (_upName_ + ': ' + u.upashakhaName) : '',
       n + ': ' + u.name,
+      u.area ? ('এরিয়া: ' + u.area) : '',
       'সভাপতি: ' + (u.presidentName || '—') + (u.presidentMobile ? ' (' + u.presidentMobile + ')' : ''),
       'সেক্রেটারী: ' + (u.secretaryName || '—') + (u.secretaryMobile ? ' (' + u.secretaryMobile + ')' : '')
     ].filter(Boolean);
