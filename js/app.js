@@ -35,7 +35,6 @@ document.addEventListener('DOMContentLoaded', function () {
     initPrakashonaTalika();
     initKormoParishad();
     initShuraSodossho();
-    initMainZone();
     initTransferredList();
     initMemberListPrint();
     initMemberAllPrint_();
@@ -283,14 +282,13 @@ document.addEventListener('DOMContentLoaded', function () {
     if (open && doScroll && card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  const BRANCH_FORM_GROUP_ = [['branchFormCard', 'branchFormToggleBtn'], ['committeeCard', 'committeeFormToggleBtn'], ['mainZoneCard', 'zoneFormToggleBtn']];
+  const BRANCH_FORM_GROUP_ = [['branchFormCard', 'branchFormToggleBtn'], ['committeeCard', 'committeeFormToggleBtn']];
 
   const FORM_LIST_PAIRS_ = {
     kpFormCard: 'kpViewCard',
     ssFormCard: 'ssViewCard',
     branchFormCard: 'branchViewCard',
-    committeeCard: 'committeeViewCard',
-    mainZoneCard: 'zoneViewCard'
+    committeeCard: 'committeeViewCard'
   };
 
   function bindFormToggle_(btnId, cardId) {
@@ -304,7 +302,7 @@ document.addEventListener('DOMContentLoaded', function () {
   function pageFormToggles_() {
     return {
     'member-form': [['memberFormToggleBtn', 'memberFormCard']],
-    'branch': [['branchFormToggleBtn', 'branchFormCard'], ['committeeFormToggleBtn', 'committeeCard'], ['zoneFormToggleBtn', 'mainZoneCard']],
+    'branch': [['branchFormToggleBtn', 'branchFormCard'], ['committeeFormToggleBtn', 'committeeCard']],
     'kormo-parishad': [['kpFormToggleBtn', 'kpFormCard']],
     'shura-sodossho': [['ssFormToggleBtn', 'ssFormCard']],
     'sthanantor-form': [['transferNewToggleBtn', 'transferNewWrap']],
@@ -483,7 +481,16 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // শাখার মান অনুযায়ী "উপশাখা" মেনুর নাম
-  const UPASHAKHA_MENU_NAMES_ = { 'উপজেলা': 'ইউনিয়ন', 'পৌরসভা': 'ওয়ার্ড', 'ইউনিয়ন': 'ওয়ার্ড', 'ওয়ার্ড': 'ইউনিট' };
+  // জেলা → উপজেলা/পৌরসভা | উপজেলা → ইউনিয়ন | পৌরসভা → ওয়ার্ড | ইউনিয়ন → ওয়ার্ড | ওয়ার্ড → অঞ্চল
+  const UPASHAKHA_MENU_NAMES_ = { 'জেলা': 'উপজেলা/পৌরসভা', 'উপজেলা': 'ইউনিয়ন', 'পৌরসভা': 'ওয়ার্ড', 'ইউনিয়ন': 'ওয়ার্ড', 'ওয়ার্ড': 'অঞ্চল' };
+  // নতুন সাব উপশাখার নাম (উপশাখার নিচের স্তর)
+  // জেলা → ইউনিয়ন/ওয়ার্ড | উপজেলা → ওয়ার্ড | পৌরসভা → অঞ্চল | ইউনিয়ন → ইউনিট | ওয়ার্ড → ইউনিট
+  const SUB_UPASHAKHA_NAMES_ = { 'জেলা': 'ইউনিয়ন/ওয়ার্ড', 'উপজেলা': 'ওয়ার্ড', 'পৌরসভা': 'অঞ্চল', 'ইউনিয়ন': 'ইউনিট', 'ওয়ার্ড': 'ইউনিট' };
+
+  // নামের সম্বন্ধ পদ: ইউনিয়ন → ইউনিয়নের, উপজেলা/পৌরসভা → উপজেলা/পৌরসভার
+  function upGen_(name) {
+    return /[া]$/.test(name) ? name + 'র' : name + 'ের';
+  }
 
   // বর্তমান নাম ("উপশাখা" / "ইউনিয়ন" / "ওয়ার্ড" / "ইউনিট")
   let _upName_ = 'উপশাখা';
@@ -495,7 +502,7 @@ document.addEventListener('DOMContentLoaded', function () {
   // "উপশাখা" → নাম, "উপশাখার" → নামের (ইউনিয়নের / ওয়ার্ডের / ইউনিটের)
   function upConv_(str) {
     if (_upName_ === 'উপশাখা' || str == null) return str;
-    return String(str).replace(/উপশাখা(র)?/g, function (m, r) { return r ? _upName_ + 'ের' : _upName_; });
+    return String(str).replace(/উপশাখা(র)?/g, function (m, r) { return r ? upGen_(_upName_) : _upName_; });
   }
 
   function upFixText_(node) {
@@ -567,13 +574,20 @@ document.addEventListener('DOMContentLoaded', function () {
     const label = document.getElementById('stat-wardshakha-label');
     if (label) label.textContent = 'মোট ' + name + ' শাখা';
     if (!_homeStats_) return;
-    const count = name === 'ইউনিয়ন' ? _homeStats_.totalUnionShakha : (name === 'ইউনিট' ? _homeStats_.totalUnit : _homeStats_.totalWardShakha);
+    let count;
+    if (name === 'ইউনিয়ন') count = _homeStats_.totalUnionShakha;
+    else if (name === 'ইউনিট') count = _homeStats_.totalUnit;
+    else if (name === 'অঞ্চল') count = _homeStats_.totalZoneShakha;
+    else if (name === 'উপজেলা/পৌরসভা') count = _homeStats_.totalUpazilaPouro;
+    else count = _homeStats_.totalWardShakha;
     document.getElementById('stat-wardshakha').textContent = toBnNumber(count || 0);
   }
 
   function applyUpashakhaMenuName_() {
     _upName_ = UPASHAKHA_MENU_NAMES_[normLevel_(_mainBranchLevel)] || 'উপশাখা';
     updateSubBranchCard_();
+    updateSubUnitLabels_();
+    if (document.getElementById('upashakha-officer-body')) renderOfficerTable();
     if (_upObserver_) _upObserver_.disconnect();
     upFixTree_(document.body);
     if (_upObserver_) _upObserver_.takeRecords();
@@ -642,14 +656,8 @@ document.addEventListener('DOMContentLoaded', function () {
           _branchViewData = d;
           renderBranchView_();
 
-          // মূল শাখার অঞ্চল তথ্য লোড
+          // (অঞ্চল তথ্য অংশ বাদ — পুরনো ডাটা সংরক্ষিত রাখার জন্য শুধু মেমোরিতে রাখা হয়)
           _mainZoneRows = (d.zones && d.zones.length) ? d.zones : [];
-          const zoneCountInput = document.getElementById('mainZoneCount');
-          if (zoneCountInput) {
-            zoneCountInput.value = _mainZoneRows.length;
-            renderMainZoneTable();
-          }
-          renderZoneView_();
           populateMemberZoneSelect();
 
         }
@@ -811,7 +819,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // ==================== শাখা সেটাপ ====================
 
-  // ==================== শাখা সেটাপ পেজের তথ্য প্রদর্শন (শাখা / কমিটি / অঞ্চল) ====================
+  // ==================== শাখা সেটাপ পেজের তথ্য প্রদর্শন (শাখা / কমিটি) ====================
   let _branchViewData = null;
   let _committeeSaved = [];
 
@@ -855,20 +863,6 @@ document.addEventListener('DOMContentLoaded', function () {
     let html = '<div class="list-scroll"><table class="dhajjo-table"><thead><tr><th>ক্রম</th><th>পদবি</th><th>নাম</th><th>মোবাইল নং</th></tr></thead><tbody>';
     rows.forEach(function (r, idx) {
       html += '<tr><td>' + toBnNumber(idx + 1) + '</td><td>' + escapeHtml(r.position || '—') + '</td><td>' + escapeHtml(r.name) + '</td><td>' + escapeHtml(r.mobile || '—') + '</td></tr>';
-    });
-    el.innerHTML = html + '</tbody></table></div>';
-  }
-
-  function renderZoneView_() {
-    const el = document.getElementById('zoneViewBody');
-    const rows = (_mainZoneRows || []).filter(function (z) { return z.name; });
-    if (!rows.length) {
-      el.innerHTML = '<div class="no-result">এখনো অঞ্চলের তথ্য দেওয়া হয়নি</div>';
-      return;
-    }
-    let html = '<div class="list-scroll"><table class="dhajjo-table"><thead><tr><th>ক্রম</th><th>অঞ্চলের নাম</th><th>পরিচালকের নাম</th><th>মোবাইল</th><th>সহকারী পরিচালকের নাম</th><th>মোবাইল</th></tr></thead><tbody>';
-    rows.forEach(function (z, idx) {
-      html += '<tr><td>' + toBnNumber(idx + 1) + '</td><td>' + escapeHtml(z.name) + '</td><td>' + escapeHtml(z.directorName || '—') + '</td><td>' + escapeHtml(z.directorMobile || '—') + '</td><td>' + escapeHtml(z.assistantName || '—') + '</td><td>' + escapeHtml(z.assistantMobile || '—') + '</td></tr>';
     });
     el.innerHTML = html + '</tbody></table></div>';
   }
@@ -953,39 +947,6 @@ document.addEventListener('DOMContentLoaded', function () {
         })
         .withFailureHandler(function (err) { showToast('মুছতে সমস্যা হয়েছে: ' + err.message, 'error'); })
         .saveCommittee([]);
-    });
-
-    // ---- অঞ্চল তথ্য ----
-    document.getElementById('zvEditBtn').addEventListener('click', function () {
-      document.getElementById('mainZoneCount').value = _mainZoneRows.length;
-      renderMainZoneTable();
-      setFormCardOpen_('mainZoneCard', 'zoneFormToggleBtn', true, true);
-    });
-    document.getElementById('zvPrintBtn').addEventListener('click', function () {
-      const zones = (_mainZoneRows || []).filter(function (z) { return z.name; });
-      if (!zones.length) { showToast('প্রিন্ট করার মতো কোনো তথ্য নেই', 'error'); return; }
-      printOfficialList_('অঞ্চল তথ্য', '',
-        ['ক্রম', 'অঞ্চলের নাম', 'পরিচালক', 'মোবাইল', 'সহকারী পরিচালক', 'মোবাইল'],
-        zones.map(function (z, i) { return [toBnNumber(i + 1), z.name, z.directorName || '—', z.directorMobile || '—', z.assistantName || '—', z.assistantMobile || '—']; }), '');
-    });
-    document.getElementById('zvDeleteBtn').addEventListener('click', function () {
-      if (!(_mainZoneRows || []).filter(function (z) { return z.name; }).length) { showToast('মুছে ফেলার মতো কোনো তথ্য নেই', 'error'); return; }
-      if (!confirm('আপনি কি নিশ্চিত অঞ্চলের পুরো তথ্য মুছে ফেলতে চান? এটি আর ফিরিয়ে আনা যাবে না।')) return;
-      const d = _branchViewData || {};
-      const formData = { name: d.name || '', level: d.level || '', address: d.address || '', phone: d.phone || '', email: d.email || '', logoUrl: d.logoUrl || '', symbolUrl: d.symbolUrl || '', zones: [] };
-      google.script.run
-        .withSuccessHandler(function (res) {
-          if (res.success) {
-            showToast('অঞ্চলের তথ্য মুছে ফেলা হয়েছে', 'success');
-            _mainZoneRows = [];
-            document.getElementById('mainZoneCount').value = 0;
-            renderMainZoneTable();
-            renderZoneView_();
-            populateMemberZoneSelect();
-          } else { showToast('মুছতে সমস্যা হয়েছে: ' + res.error, 'error'); }
-        })
-        .withFailureHandler(function (err) { showToast('মুছতে সমস্যা হয়েছে: ' + err.message, 'error'); })
-        .saveBranchSetup(formData);
     });
   }
 
@@ -1993,12 +1954,15 @@ document.addEventListener('DOMContentLoaded', function () {
   let _nayebeAmirRows = [];
   let _assistantSecRows = [];
   let _zoneRows = [];
+  let _extraOfficerRows = [];   // "আরো যোগ করুন" — পদবি (লিখে), নাম (সিলেক্ট), মোবাইল (অটো)
+  let _upUnits = [];            // সাব উপশাখা (ইউনিট) তালিকা
 
   function initUpashakhaSetup() {
     google.script.run
       .withSuccessHandler(function (res) {
         _officerList = res.success ? res.data : [];
         renderOfficerTable();
+        populateUnitOfficerSelects_();
       })
       .withFailureHandler(function () { /* নীরবে ব্যর্থ */ })
       .getOfficerNameList();
@@ -2023,6 +1987,13 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('upashakhaDeleteBtn').addEventListener('click', deleteUpashakhaForm);
     document.getElementById('upashakhaResetBtn').addEventListener('click', resetUpashakhaForm);
     document.getElementById('upashakhaPrintBtn').addEventListener('click', printUpashakhaForm);
+
+    document.getElementById('upashakhaExtraOfficerBtn').addEventListener('click', function () {
+      _extraOfficerRows.push({ title: '', memberId: '', name: '', mobile: '' });
+      renderOfficerTable();
+    });
+
+    initUpashakhaUnits_();
   }
 
   function populateUpashakhaSetupPicker() {
@@ -2038,6 +2009,11 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     if (currentValue) select.value = currentValue;
   }
+
+  // মূল শাখার মান "ওয়ার্ড" হলে উপশাখা = অঞ্চল: আমীর → অঞ্চল পরিচালক, সেক্রেটারী → সহকারি পরিচালক
+  function isWardMode_() { return normLevel_(_mainBranchLevel) === 'ওয়ার্ড'; }
+  function firstOfficerLabel_() { return isWardMode_() ? 'অঞ্চল পরিচালক' : 'আমীর / সভাপতি'; }
+  function secondOfficerLabel_() { return isWardMode_() ? 'সহকারি পরিচালক' : 'সেক্রেটারী'; }
 
   function buildOfficerSelectCell(officerObj, onChange) {
     const td = document.createElement('td');
@@ -2069,7 +2045,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const amirLabelTd = document.createElement('td');
     amirLabelTd.className = 'khat-name';
     amirLabelTd.setAttribute('data-label', 'পদবি');
-    amirLabelTd.textContent = 'আমীর / সভাপতি';
+    amirLabelTd.textContent = firstOfficerLabel_();
     amirTr.appendChild(amirLabelTd);
     amirTr.appendChild(buildOfficerSelectCell(_amirOfficer, function (id, o) {
       _amirOfficer.memberId = id;
@@ -2092,12 +2068,12 @@ document.addEventListener('DOMContentLoaded', function () {
       _nayebeAmirRows.push({ memberId: '', name: '', mobile: '' });
       renderOfficerTable();
     });
-    amirActionTd.appendChild(addNayebeBtn);
+    if (!isWardMode_()) amirActionTd.appendChild(addNayebeBtn);
     amirTr.appendChild(amirActionTd);
     body.appendChild(amirTr);
 
     // ---- নায়েবে আমীর / সহ-সভাপতি (dynamic) ----
-    _nayebeAmirRows.forEach(function (row, idx) {
+    (isWardMode_() ? [] : _nayebeAmirRows).forEach(function (row, idx) {
       const tr = document.createElement('tr');
       const labelTd = document.createElement('td');
       labelTd.className = 'khat-name';
@@ -2134,7 +2110,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const secLabelTd = document.createElement('td');
     secLabelTd.className = 'khat-name';
     secLabelTd.setAttribute('data-label', 'পদবি');
-    secLabelTd.textContent = 'সেক্রেটারী';
+    secLabelTd.textContent = secondOfficerLabel_();
     secTr.appendChild(secLabelTd);
     secTr.appendChild(buildOfficerSelectCell(_secretaryOfficer, function (id, o) {
       _secretaryOfficer.memberId = id;
@@ -2157,12 +2133,12 @@ document.addEventListener('DOMContentLoaded', function () {
       _assistantSecRows.push({ memberId: '', name: '', mobile: '' });
       renderOfficerTable();
     });
-    secActionTd.appendChild(addAssistantBtn);
+    if (!isWardMode_()) secActionTd.appendChild(addAssistantBtn);
     secTr.appendChild(secActionTd);
     body.appendChild(secTr);
 
     // ---- সহকারী সেক্রেটারী (dynamic) ----
-    _assistantSecRows.forEach(function (row, idx) {
+    (isWardMode_() ? [] : _assistantSecRows).forEach(function (row, idx) {
       const tr = document.createElement('tr');
       const labelTd = document.createElement('td');
       labelTd.className = 'khat-name';
@@ -2187,6 +2163,43 @@ document.addEventListener('DOMContentLoaded', function () {
       removeBtn.textContent = '✕';
       removeBtn.addEventListener('click', function () {
         _assistantSecRows.splice(idx, 1);
+        renderOfficerTable();
+      });
+      actionTd.appendChild(removeBtn);
+      tr.appendChild(actionTd);
+      body.appendChild(tr);
+    });
+
+    // ---- আরো কর্মকর্তা (পদবি লিখে, নাম সিলেক্ট করে, মোবাইল স্বয়ংক্রিয়) ----
+    _extraOfficerRows.forEach(function (row, idx) {
+      const tr = document.createElement('tr');
+      const titleTd = document.createElement('td');
+      titleTd.setAttribute('data-label', 'পদবি');
+      const titleInput = document.createElement('input');
+      titleInput.type = 'text';
+      titleInput.placeholder = 'পদবি লিখুন';
+      titleInput.value = row.title || '';
+      titleInput.addEventListener('input', function () { _extraOfficerRows[idx].title = this.value; });
+      titleTd.appendChild(titleInput);
+      tr.appendChild(titleTd);
+      tr.appendChild(buildOfficerSelectCell(row, function (id, o) {
+        _extraOfficerRows[idx].memberId = id;
+        _extraOfficerRows[idx].name = o ? o.name : '';
+        _extraOfficerRows[idx].mobile = o ? o.mobile : '';
+        renderOfficerTable();
+      }));
+      const mobileTd = document.createElement('td');
+      mobileTd.setAttribute('data-label', 'মোবাইল');
+      mobileTd.textContent = row.mobile || '—';
+      tr.appendChild(mobileTd);
+      const actionTd = document.createElement('td');
+      actionTd.setAttribute('data-label', '');
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'btn btn-danger btn-sm';
+      removeBtn.textContent = '✕';
+      removeBtn.addEventListener('click', function () {
+        _extraOfficerRows.splice(idx, 1);
         renderOfficerTable();
       });
       actionTd.appendChild(removeBtn);
@@ -2257,6 +2270,7 @@ document.addEventListener('DOMContentLoaded', function () {
         _upashakhaId = d.id;
         document.getElementById('upashakha-name').value = d.name || '';
         document.getElementById('upashakha-level').value = d.level || '';
+        document.getElementById('upashakha-area').value = (d.details && d.details.area) || '';
         document.getElementById('upashakha-select-picker').value = d.id;
 
         const details = d.details || {};
@@ -2264,7 +2278,11 @@ document.addEventListener('DOMContentLoaded', function () {
         _secretaryOfficer = details.secretary ? { memberId: details.secretary.memberId, name: details.secretary.name, mobile: details.secretary.mobile } : { memberId: '', name: '', mobile: '' };
         _nayebeAmirRows = details.nayebeAmirs || [];
         _assistantSecRows = details.assistantSecretaries || [];
+        _extraOfficerRows = details.extraOfficers || [];
         _zoneRows = details.zones || [];
+        _upUnits = details.units || [];
+        resetUnitForm_();
+        renderUnitList_();
         renderOfficerTable();
         document.getElementById('upashakha-zoneCount').value = _zoneRows.length;
         renderZoneRows();
@@ -2285,8 +2303,9 @@ document.addEventListener('DOMContentLoaded', function () {
       details: {
         amir: _amirOfficer,
         secretary: _secretaryOfficer,
-        nayebeAmirs: _nayebeAmirRows.filter(function (r) { return r.name; }),
-        assistantSecretaries: _assistantSecRows.filter(function (r) { return r.name; }),
+        nayebeAmirs: isWardMode_() ? [] : _nayebeAmirRows.filter(function (r) { return r.name; }),
+        assistantSecretaries: isWardMode_() ? [] : _assistantSecRows.filter(function (r) { return r.name; }),
+        extraOfficers: _extraOfficerRows.filter(function (r) { return r.title || r.name; }),
         zones: _zoneRows.filter(function (r) { return r.name; })
       }
     };
@@ -2342,11 +2361,16 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('upashakha-select-picker').value = '';
     document.getElementById('upashakha-name').value = '';
     document.getElementById('upashakha-level').value = '';
+    document.getElementById('upashakha-area').value = '';
     _amirOfficer = { memberId: '', name: '', mobile: '' };
     _secretaryOfficer = { memberId: '', name: '', mobile: '' };
     _nayebeAmirRows = [];
     _assistantSecRows = [];
+    _extraOfficerRows = [];
     _zoneRows = [];
+    _upUnits = [];
+    resetUnitForm_();
+    renderUnitList_();
     renderOfficerTable();
     document.getElementById('upashakha-zoneCount').value = 0;
     renderZoneRows();
@@ -2356,21 +2380,214 @@ document.addEventListener('DOMContentLoaded', function () {
     const formData = collectUpashakhaFormData();
     const table = document.getElementById('uprint-table');
     let rows = '<tr><td class="p-label">উপশাখার নাম</td><td>' + escapeHtml(formData.name) + '</td></tr>';
-    rows += '<tr><td class="p-label">মান</td><td>' + escapeHtml(formData.level || '—') + '</td></tr>';
-    rows += '<tr><td class="p-label">আমীর / সভাপতি</td><td>' + escapeHtml(formData.details.amir.name || '—') + ' (' + escapeHtml(formData.details.amir.mobile || '—') + ')</td></tr>';
+    rows += '<tr><td class="p-label">এরিয়া</td><td>' + escapeHtml(document.getElementById('upashakha-area').value || '—') + '</td></tr>';
+    rows += '<tr><td class="p-label">' + firstOfficerLabel_() + '</td><td>' + escapeHtml(formData.details.amir.name || '—') + ' (' + escapeHtml(formData.details.amir.mobile || '—') + ')</td></tr>';
     formData.details.nayebeAmirs.forEach(function (r) {
       rows += '<tr><td class="p-label">নায়েবে আমীর / সহ-সভাপতি</td><td>' + escapeHtml(r.name) + ' (' + escapeHtml(r.mobile || '—') + ')</td></tr>';
     });
-    rows += '<tr><td class="p-label">সেক্রেটারী</td><td>' + escapeHtml(formData.details.secretary.name || '—') + ' (' + escapeHtml(formData.details.secretary.mobile || '—') + ')</td></tr>';
+    rows += '<tr><td class="p-label">' + secondOfficerLabel_() + '</td><td>' + escapeHtml(formData.details.secretary.name || '—') + ' (' + escapeHtml(formData.details.secretary.mobile || '—') + ')</td></tr>';
     formData.details.assistantSecretaries.forEach(function (r) {
       rows += '<tr><td class="p-label">সহকারী সেক্রেটারী</td><td>' + escapeHtml(r.name) + ' (' + escapeHtml(r.mobile || '—') + ')</td></tr>';
+    });
+    formData.details.extraOfficers.forEach(function (r) {
+      rows += '<tr><td class="p-label">' + escapeHtml(r.title || '—') + '</td><td>' + escapeHtml(r.name || '—') + ' (' + escapeHtml(r.mobile || '—') + ')</td></tr>';
     });
     formData.details.zones.forEach(function (z) {
       rows += '<tr><td class="p-label">অঞ্চলঃ ' + escapeHtml(z.name) + '</td><td>' + escapeHtml(z.directorName || '—') + ' (' + escapeHtml(z.directorMobile || '—') + ')</td></tr>';
     });
+    _upUnits.forEach(function (u, i) {
+      rows += '<tr><td class="p-label">' + escapeHtml(subUnitName_()) + ' ' + toBnNumber(i + 1) + 'ঃ ' + escapeHtml(u.name) + '</td><td>' +
+        'সভাপতিঃ ' + escapeHtml(u.presidentName || '—') + ' (' + escapeHtml(u.presidentMobile || '—') + ')<br>' +
+        'সেক্রেটারীঃ ' + escapeHtml(u.secretaryName || '—') + ' (' + escapeHtml(u.secretaryMobile || '—') + ')</td></tr>';
+    });
     table.innerHTML = rows;
 
     printViaWindow('upashakhaPrintTemplate');
+  }
+
+  // ==================== সাব উপশাখা (ইউনিট) সেটাপ ====================
+  function subUnitName_() {
+    return SUB_UPASHAKHA_NAMES_[normLevel_(_mainBranchLevel)] || 'ইউনিট';
+  }
+
+  // বাটন, শিরোনাম ও লেবেলে সাব উপশাখার নাম বসায়
+  function updateSubUnitLabels_() {
+    const n = subUnitName_();
+    const setText = function (id, t) { const el = document.getElementById(id); if (el) el.textContent = t; };
+    setText('upSubUnitBtnLabel', n);
+    setText('upSubUnitTitle', n + ' সেটাপ');
+    setText('upSubUnitListTitle', upGen_(n) + ' তালিকা');
+    setText('upunit-name-label', upGen_(n) + ' নাম');
+    // পৌরসভার সাব উপশাখা "অঞ্চল" — এর জন্য নিচে আগের "অঞ্চল তথ্য" অংশই আছে, তাই আলাদা বাটন লুকানো থাকে
+    const bar = document.getElementById('upSubUnitToggleBtn');
+    if (bar) {
+      const hide = (n === 'অঞ্চল');
+      bar.parentNode.style.display = hide ? 'none' : '';
+      if (hide) document.getElementById('upSubUnitCard').style.display = 'none';
+    }
+  }
+
+  function populateUnitOfficerSelects_() {
+    ['upunit-president', 'upunit-secretary'].forEach(function (id) {
+      const sel = document.getElementById(id);
+      if (!sel) return;
+      const cur = sel.value;
+      sel.innerHTML = '<option value="">নির্বাচন করুন</option>';
+      _officerList.forEach(function (o) {
+        const opt = document.createElement('option');
+        opt.value = o.id;
+        opt.textContent = o.name;
+        sel.appendChild(opt);
+      });
+      if (cur) sel.value = cur;
+    });
+  }
+
+  function officerMobileById_(id) {
+    const o = _officerList.find(function (x) { return String(x.id) === String(id); });
+    return o ? { name: o.name, mobile: o.mobile || '' } : { name: '', mobile: '' };
+  }
+
+  function initUpashakhaUnits_() {
+    document.getElementById('upSubUnitToggleBtn').addEventListener('click', function () {
+      const card = document.getElementById('upSubUnitCard');
+      const willOpen = card.style.display === 'none';
+      if (willOpen && !_upashakhaId) {
+        showToast('আগে উপরে থেকে একটি উপশাখা নির্বাচন করুন', 'error');
+        return;
+      }
+      card.style.display = willOpen ? 'block' : 'none';
+      this.classList.toggle('is-open', willOpen);
+      if (willOpen) { populateUnitOfficerSelects_(); renderUnitList_(); }
+    });
+    document.getElementById('upunit-president').addEventListener('change', function () {
+      document.getElementById('upunit-president-mobile').value = officerMobileById_(this.value).mobile;
+    });
+    document.getElementById('upunit-secretary').addEventListener('change', function () {
+      document.getElementById('upunit-secretary-mobile').value = officerMobileById_(this.value).mobile;
+    });
+    document.getElementById('upunitSaveBtn').addEventListener('click', saveUnit_);
+    document.getElementById('upunitResetBtn').addEventListener('click', resetUnitForm_);
+    updateSubUnitLabels_();
+  }
+
+  function resetUnitForm_() {
+    ['upunit-id', 'upunit-name', 'upunit-president-mobile', 'upunit-secretary-mobile'].forEach(function (id) {
+      const el = document.getElementById(id); if (el) el.value = '';
+    });
+    ['upunit-president', 'upunit-secretary'].forEach(function (id) {
+      const el = document.getElementById(id); if (el) el.value = '';
+    });
+    const btn = document.getElementById('upunitSaveBtn');
+    if (btn) btn.textContent = '💾 সংরক্ষণ';
+  }
+
+  function saveUnit_() {
+    if (!_upashakhaId) { showToast('আগে উপরে থেকে একটি উপশাখা নির্বাচন করুন', 'error'); return; }
+    const name = document.getElementById('upunit-name').value.trim();
+    if (!name) { showToast('অনুগ্রহ করে ' + upGen_(subUnitName_()) + ' নাম লিখুন', 'error'); return; }
+    const pId = document.getElementById('upunit-president').value;
+    const sId = document.getElementById('upunit-secretary').value;
+    const p = officerMobileById_(pId);
+    const s = officerMobileById_(sId);
+    const unit = {
+      id: document.getElementById('upunit-id').value,
+      name: name,
+      presidentId: pId, presidentName: p.name, presidentMobile: p.mobile,
+      secretaryId: sId, secretaryName: s.name, secretaryMobile: s.mobile
+    };
+    const btn = document.getElementById('upunitSaveBtn');
+    btn.disabled = true;
+    google.script.run
+      .withSuccessHandler(function (res) {
+        btn.disabled = false;
+        if (res.success) {
+          showToast(res.message, 'success');
+          _upUnits = res.units || [];
+          resetUnitForm_();
+          renderUnitList_();
+        } else {
+          showToast('সমস্যা হয়েছে: ' + res.error, 'error');
+        }
+      })
+      .withFailureHandler(function (err) {
+        btn.disabled = false;
+        showToast('সমস্যা হয়েছে: ' + err.message, 'error');
+      })
+      .saveUpashakhaUnit(_upashakhaId, unit);
+  }
+
+  function renderUnitList_() {
+    const box = document.getElementById('upunitList');
+    const countEl = document.getElementById('upunitCount');
+    if (!box) return;
+    if (!_upUnits.length) {
+      box.innerHTML = '<div class="no-result">কোনো তথ্য নেই</div>';
+      countEl.textContent = '';
+      return;
+    }
+    countEl.textContent = '(মোট ' + toBnNumber(_upUnits.length) + 'টি)';
+    const n = subUnitName_();
+    let html = '<div class="list-scroll compact"><table class="dhajjo-table"><thead><tr><th>ক্রম</th><th>' + escapeHtml(upGen_(n)) + ' নাম</th><th>সভাপতির নাম</th><th>মোবাইল নং</th><th>সেক্রেটারী</th><th>মোবাইল নং</th><th>অ্যাকশন</th></tr></thead><tbody>';
+    _upUnits.forEach(function (u, idx) {
+      html += '<tr><td>' + toBnNumber(idx + 1) + '</td><td>' + escapeHtml(u.name) + '</td>' +
+        '<td>' + escapeHtml(u.presidentName || '—') + '</td><td>' + escapeHtml(u.presidentMobile || '—') + '</td>' +
+        '<td>' + escapeHtml(u.secretaryName || '—') + '</td><td>' + escapeHtml(u.secretaryMobile || '—') + '</td>' +
+        '<td><button type="button" class="icon-btn" data-act="edit" data-idx="' + idx + '" title="এডিট" aria-label="এডিট">✏️</button> ' +
+        '<button type="button" class="icon-btn" data-act="delete" data-idx="' + idx + '" title="ডিলেট" aria-label="ডিলেট">🗑️</button> ' +
+        '<button type="button" class="icon-btn" data-act="share" data-idx="' + idx + '" title="শেয়ার" aria-label="শেয়ার">📤</button></td></tr>';
+    });
+    box.innerHTML = html + '</tbody></table></div>';
+    bindRowActions_(box, _upUnits, { edit: editUnit_, delete: deleteUnit_, share: shareUnit_ });
+  }
+
+  function editUnit_(u) {
+    populateUnitOfficerSelects_();
+    document.getElementById('upunit-id').value = u.id;
+    document.getElementById('upunit-name').value = u.name || '';
+    document.getElementById('upunit-president').value = u.presidentId || '';
+    document.getElementById('upunit-president-mobile').value = u.presidentMobile || '';
+    document.getElementById('upunit-secretary').value = u.secretaryId || '';
+    document.getElementById('upunit-secretary-mobile').value = u.secretaryMobile || '';
+    document.getElementById('upunitSaveBtn').textContent = '🔄 আপডেট';
+    document.getElementById('upSubUnitCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function deleteUnit_(u) {
+    if (!confirm('আপনি কি নিশ্চিত "' + u.name + '" মুছে ফেলতে চান?')) return;
+    google.script.run
+      .withSuccessHandler(function (res) {
+        if (res.success) {
+          showToast(res.message, 'success');
+          _upUnits = res.units || [];
+          if (document.getElementById('upunit-id').value === String(u.id)) resetUnitForm_();
+          renderUnitList_();
+        } else {
+          showToast('সমস্যা হয়েছে: ' + res.error, 'error');
+        }
+      })
+      .withFailureHandler(function (err) { showToast('সমস্যা হয়েছে: ' + err.message, 'error'); })
+      .deleteUpashakhaUnit(_upashakhaId, u.id);
+  }
+
+  function shareUnit_(u) {
+    const n = subUnitName_();
+    const upName = document.getElementById('upashakha-name').value;
+    const lines = [
+      (document.getElementById('headerBranchName').textContent || '').trim(),
+      upName ? (_upName_ + ': ' + upName) : '',
+      n + ': ' + u.name,
+      'সভাপতি: ' + (u.presidentName || '—') + (u.presidentMobile ? ' (' + u.presidentMobile + ')' : ''),
+      'সেক্রেটারী: ' + (u.secretaryName || '—') + (u.secretaryMobile ? ' (' + u.secretaryMobile + ')' : '')
+    ].filter(Boolean);
+    const text = lines.join('\n');
+    if (navigator.share) {
+      navigator.share({ title: n + ': ' + u.name, text: text }).catch(function (err) {
+        if (err && err.name !== 'AbortError') showToast('শেয়ার করতে সমস্যা হয়েছে', 'error');
+      });
+    } else {
+      window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+    }
   }
 
   // ==================== উপশাখা ধার্য্য ====================
@@ -2618,15 +2835,21 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('uentrySaveBtn').textContent = isEdit ? '🔄 আপডেট' : '💾 সংরক্ষণ';
   }
 
+  // এন্ট্রির মান এখন আলাদা ফিল্ড নয় — মূল শাখার মান অনুযায়ী স্বয়ংক্রিয়ভাবে বসে
+  let _uentryEditLevel = '';
+
   function saveUentry_() {
     const id = document.getElementById('uentry-id').value;
+    const autoLevel = UPASHAKHA_MENU_NAMES_[normLevel_(_mainBranchLevel)] || '';
     const formData = {
       id: id,
       name: document.getElementById('uentry-name').value,
-      level: document.getElementById('uentry-level').value
+      area: document.getElementById('uentry-area').value.trim(),
+      // এডিটের সময় আগের মান অপরিবর্তিত থাকে (পুরনো ডাটা ঠিক রাখতে)
+      level: (id && _uentryEditLevel) ? _uentryEditLevel : autoLevel
     };
     if (!formData.name) { showToast('অনুগ্রহ করে উপশাখার নাম লিখুন', 'error'); return; }
-    if (!formData.level) { showToast('অনুগ্রহ করে মান নির্বাচন করুন', 'error'); return; }
+    if (!formData.level) { showToast('অনুগ্রহ করে আগে শাখা সেটাপ থেকে মূল শাখার মান নির্ধারণ করুন', 'error'); return; }
 
     const btn = document.getElementById('uentrySaveBtn');
     btn.disabled = true;
@@ -2653,7 +2876,8 @@ document.addEventListener('DOMContentLoaded', function () {
   function resetUentryForm() {
     document.getElementById('uentry-id').value = '';
     document.getElementById('uentry-name').value = '';
-    document.getElementById('uentry-level').value = '';
+    document.getElementById('uentry-area').value = '';
+    _uentryEditLevel = '';
     setUentryMode_(false);
   }
 
@@ -2667,9 +2891,9 @@ document.addEventListener('DOMContentLoaded', function () {
       return;
     }
     countEl.textContent = '(মোট ' + toBnNumber(_upashakhaList.length) + 'টি)';
-    let html = '<div class="list-scroll compact"><table class="dhajjo-table"><thead><tr><th>ক্রম</th><th>উপশাখার নাম</th><th>মান</th><th>অ্যাকশন</th></tr></thead><tbody>';
+    let html = '<div class="list-scroll compact"><table class="dhajjo-table"><thead><tr><th>ক্রম</th><th>উপশাখার নাম</th><th>এরিয়া</th><th>অ্যাকশন</th></tr></thead><tbody>';
     _upashakhaList.forEach(function (u, idx) {
-      html += '<tr><td>' + toBnNumber(idx + 1) + '</td><td>' + escapeHtml(u.name) + '</td><td>' + escapeHtml(u.level || '—') + '</td>' +
+      html += '<tr><td>' + toBnNumber(idx + 1) + '</td><td>' + escapeHtml(u.name) + '</td><td>' + escapeHtml(u.area || '—') + '</td>' +
         '<td><button type="button" class="icon-btn" data-act="edit" data-idx="' + idx + '" title="এডিট" aria-label="এডিট">✏️</button> ' +
         '<button type="button" class="icon-btn" data-act="delete" data-idx="' + idx + '" title="ডিলেট" aria-label="ডিলেট">🗑️</button></td></tr>';
     });
@@ -2681,7 +2905,8 @@ document.addEventListener('DOMContentLoaded', function () {
         if (btn.getAttribute('data-act') === 'edit') {
           document.getElementById('uentry-id').value = u.id;
           document.getElementById('uentry-name').value = u.name || '';
-          document.getElementById('uentry-level').value = u.level || '';
+          document.getElementById('uentry-area').value = u.area || '';
+          _uentryEditLevel = u.level || '';
           setUentryMode_(true);
           setFormCardOpen_('uentryFormCard', 'uentryFormToggleBtn', true, true);
         } else {
@@ -2716,9 +2941,9 @@ document.addEventListener('DOMContentLoaded', function () {
     subEl.style.display = subParts.length ? 'block' : 'none';
     document.getElementById('uentryprint-date').textContent = 'তারিখ: ' + new Date().toLocaleDateString('bn-BD', { year: 'numeric', month: 'long', day: 'numeric' });
 
-    let rows = '<thead><tr><th class="col-serial">ক্রম</th><th>উপশাখার নাম</th><th>মান</th></tr></thead><tbody>';
+    let rows = '<thead><tr><th class="col-serial">ক্রম</th><th>উপশাখার নাম</th><th>এরিয়া</th></tr></thead><tbody>';
     _upashakhaList.forEach(function (u, idx) {
-      rows += '<tr><td class="col-serial">' + toBnNumber(idx + 1) + '</td><td>' + escapeHtml(u.name) + '</td><td>' + escapeHtml(u.level || '—') + '</td></tr>';
+      rows += '<tr><td class="col-serial">' + toBnNumber(idx + 1) + '</td><td>' + escapeHtml(u.name) + '</td><td>' + escapeHtml(u.area || '—') + '</td></tr>';
     });
     document.getElementById('uentryprint-table').innerHTML = rows + '</tbody>';
     document.getElementById('uentryprint-total').textContent = 'মোট উপশাখা: ' + toBnNumber(_upashakhaList.length) + 'টি';
@@ -7333,74 +7558,6 @@ document.addEventListener('DOMContentLoaded', function () {
   // ==================== মূল শাখার অঞ্চল তথ্য ====================
   let _mainZoneRows = [];
 
-  function initMainZone() {
-    document.getElementById('mainZoneCount').addEventListener('input', function () {
-      const count = parseInt(this.value, 10) || 0;
-      while (_mainZoneRows.length < count) _mainZoneRows.push({ name: '', directorId: '', directorName: '', directorMobile: '', assistantId: '', assistantName: '', assistantMobile: '' });
-      while (_mainZoneRows.length > count) _mainZoneRows.pop();
-      renderMainZoneTable();
-    });
-    document.getElementById('mainZoneSaveBtn').addEventListener('click', function () {
-      const formData = collectBranchFormData_();
-      formData.zones = _mainZoneRows.filter(function (z) { return z.name; });
-      google.script.run
-        .withSuccessHandler(function (res) {
-          if (res.success) {
-            showToast('অঞ্চলের তথ্য সংরক্ষণ করা হয়েছে', 'success');
-            renderZoneView_();
-            setFormCardOpen_('mainZoneCard', 'zoneFormToggleBtn', false, false);
-          }
-          else { showToast('সমস্যা হয়েছে: ' + res.error, 'error'); }
-        })
-        .withFailureHandler(function (err) { showToast('সমস্যা হয়েছে: ' + err.message, 'error'); })
-        .saveBranchSetup(formData);
-    });
-  }
-
-  function renderMainZoneTable() {
-    const body = document.getElementById('mainZonesBody');
-    body.innerHTML = '';
-    _mainZoneRows.forEach(function (row, idx) {
-      const tr = document.createElement('tr');
-
-      const nameTd = document.createElement('td');
-      nameTd.setAttribute('data-label', 'অঞ্চলের নাম');
-      const nameInput = document.createElement('input');
-      nameInput.type = 'text';
-      nameInput.placeholder = 'অঞ্চলের নাম';
-      nameInput.value = row.name || '';
-      nameInput.addEventListener('input', function () { _mainZoneRows[idx].name = this.value; });
-      nameTd.appendChild(nameInput);
-      tr.appendChild(nameTd);
-
-      tr.appendChild(buildOfficerSelectCell(row.directorId ? { memberId: row.directorId } : { memberId: '' }, function (id, o) {
-        _mainZoneRows[idx].directorId = id;
-        _mainZoneRows[idx].directorName = o ? o.name : '';
-        _mainZoneRows[idx].directorMobile = o ? o.mobile : '';
-        renderMainZoneTable();
-      }));
-
-      const dirMobileTd = document.createElement('td');
-      dirMobileTd.setAttribute('data-label', 'মোবাইল');
-      dirMobileTd.textContent = row.directorMobile || '—';
-      tr.appendChild(dirMobileTd);
-
-      tr.appendChild(buildOfficerSelectCell(row.assistantId ? { memberId: row.assistantId } : { memberId: '' }, function (id, o) {
-        _mainZoneRows[idx].assistantId = id;
-        _mainZoneRows[idx].assistantName = o ? o.name : '';
-        _mainZoneRows[idx].assistantMobile = o ? o.mobile : '';
-        renderMainZoneTable();
-      }));
-
-      const asstMobileTd = document.createElement('td');
-      asstMobileTd.setAttribute('data-label', 'মোবাইল');
-      asstMobileTd.textContent = row.assistantMobile || '—';
-      tr.appendChild(asstMobileTd);
-
-      body.appendChild(tr);
-    });
-  }
-
   function collectBranchFormData_() {
     return {
       name: document.getElementById('branch-name').value,
@@ -7409,7 +7566,8 @@ document.addEventListener('DOMContentLoaded', function () {
       phone: document.getElementById('branch-phone').value,
       email: document.getElementById('branch-email').value,
       logoUrl: window._currentLogoUrl || '',
-      symbolUrl: window._currentSymbolUrl || ''
+      symbolUrl: window._currentSymbolUrl || '',
+      zones: (_mainZoneRows || []).filter(function (z) { return z.name; })   // পুরনো অঞ্চল ডাটা যেন মুছে না যায়
     };
   }
 

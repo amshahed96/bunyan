@@ -265,7 +265,7 @@ function getDashboardStats() {
     }
 
     const upashakhaSheet = ss.getSheetByName(SHEET_NAMES.UPASHAKHA);
-    let totalWardShakha = 0, totalUnit = 0, totalUnionShakha = 0;
+    let totalWardShakha = 0, totalUnit = 0, totalUnionShakha = 0, totalZoneShakha = 0, totalUpazilaPouro = 0;
     if (upashakhaSheet && upashakhaSheet.getLastRow() > 1) {
       const levelCol = upashakhaSheet.getRange(2, 3, upashakhaSheet.getLastRow() - 1, 1).getValues();
       levelCol.forEach(function (row) {
@@ -273,6 +273,8 @@ function getDashboardStats() {
         if (lv === 'ওয়ার্ড') totalWardShakha++;
         else if (lv === 'ইউনিট') totalUnit++;
         else if (lv === 'ইউনিয়ন') totalUnionShakha++;
+        else if (lv === 'অঞ্চল') totalZoneShakha++;
+        else if (lv === 'উপজেলা/পৌরসভা' || lv === 'উপজেলা' || lv === 'পৌরসভা') totalUpazilaPouro++;
       });
     }
     const totalBoi = countDataRows_(SHEET_NAMES.BOI);
@@ -288,6 +290,8 @@ function getDashboardStats() {
         totalSohojogi: totalSohojogi,
         totalWardShakha: totalWardShakha,
         totalUnionShakha: totalUnionShakha,
+        totalZoneShakha: totalZoneShakha,
+        totalUpazilaPouro: totalUpazilaPouro,
         totalUnit: totalUnit,
         totalBoi: totalBoi
       }
@@ -798,6 +802,8 @@ function getAllUpashakha() {
         try { data = JSON.parse(r[3] || '{}'); } catch (e) { data = {}; }
         return {
           id: r[0], name: r[1], level: normLevel_(r[2]),
+          area: data.area || '',
+          unitCount: (data.units || []).length,
           amirName: data.amir ? data.amir.name : '',
           amirMobile: data.amir ? data.amir.mobile : ''
         };
@@ -851,8 +857,9 @@ function getUpashakhaById(id) {
 function saveUpashakhaEntry(formData) {
   try {
     if (!formData.name) return { success: false, error: 'অনুগ্রহ করে উপশাখার নাম লিখুন' };
-    if (!formData.level) return { success: false, error: 'অনুগ্রহ করে মান নির্বাচন করুন' };
+    if (!formData.level) return { success: false, error: 'অনুগ্রহ করে আগে শাখা সেটাপ থেকে মূল শাখার মান নির্ধারণ করুন' };
     const sheet = getOrCreateSheet_(SHEET_NAMES.UPASHAKHA, UPASHAKHA_HEADERS);
+    const area = String(formData.area || '').trim();
 
     if (formData.id) {
       const lastRow = sheet.getLastRow();
@@ -861,7 +868,11 @@ function saveUpashakhaEntry(formData) {
         for (let i = 0; i < ids.length; i++) {
           if (String(ids[i][0]) === String(formData.id)) {
             const rowIndex = i + 2;
-            sheet.getRange(rowIndex, 2, 1, 2).setValues([[formData.name, formData.level]]);
+            // কমিটি/ইউনিটের JSON অপরিবর্তিত রেখে শুধু এরিয়া হালনাগাদ
+            let data = {};
+            try { data = JSON.parse(sheet.getRange(rowIndex, 4).getValue() || '{}'); } catch (e) { data = {}; }
+            data.area = area;
+            sheet.getRange(rowIndex, 2, 1, 3).setValues([[formData.name, formData.level, JSON.stringify(data)]]);
             sheet.getRange(rowIndex, 6).setValue(new Date());
             SpreadsheetApp.flush();
             return { success: true, message: 'উপশাখার তথ্য আপডেট করা হয়েছে', id: formData.id };
@@ -871,7 +882,7 @@ function saveUpashakhaEntry(formData) {
       return { success: false, error: 'উপশাখা খুঁজে পাওয়া যায়নি' };
     } else {
       const newId = 'U' + new Date().getTime();
-      sheet.appendRow([newId, formData.name, formData.level, '{}', new Date(), new Date()]);
+      sheet.appendRow([newId, formData.name, formData.level, JSON.stringify({ area: area }), new Date(), new Date()]);
       SpreadsheetApp.flush();
       return { success: true, message: 'নতুন উপশাখা এন্ট্রি সংরক্ষণ করা হয়েছে', id: newId };
     }
@@ -885,7 +896,8 @@ function saveUpashakha(formData) {
   try {
     if (!formData.name) return { success: false, error: 'অনুগ্রহ করে উপশাখার নাম লিখুন' };
     const sheet = getOrCreateSheet_(SHEET_NAMES.UPASHAKHA, UPASHAKHA_HEADERS);
-    const detailsJson = JSON.stringify(formData.details || {});
+    const newDetails = formData.details || {};
+    const detailsJson = JSON.stringify(newDetails);
 
     if (formData.id) {
       const lastRow = sheet.getLastRow();
@@ -894,7 +906,13 @@ function saveUpashakha(formData) {
         for (let i = 0; i < ids.length; i++) {
           if (String(ids[i][0]) === String(formData.id)) {
             const rowIndex = i + 2;
-            sheet.getRange(rowIndex, 2, 1, 3).setValues([[formData.name, formData.level || '', detailsJson]]);
+            // এরিয়া ও ইউনিট (সাব উপশাখা) আলাদা ফরমে সংরক্ষিত — সেটাপ ফরম সেভে যেন মুছে না যায়
+            let oldData = {};
+            try { oldData = JSON.parse(sheet.getRange(rowIndex, 4).getValue() || '{}'); } catch (e) { oldData = {}; }
+            const merged = Object.assign({}, newDetails);
+            if (merged.area === undefined && oldData.area !== undefined) merged.area = oldData.area;
+            if (merged.units === undefined && oldData.units !== undefined) merged.units = oldData.units;
+            sheet.getRange(rowIndex, 2, 1, 3).setValues([[formData.name, formData.level || '', JSON.stringify(merged)]]);
             sheet.getRange(rowIndex, 6).setValue(new Date());
             SpreadsheetApp.flush();
             return { success: true, message: 'উপশাখার তথ্য আপডেট করা হয়েছে', id: formData.id };
@@ -908,6 +926,67 @@ function saveUpashakha(formData) {
       SpreadsheetApp.flush();
       return { success: true, message: 'নতুন উপশাখা সংরক্ষণ করা হয়েছে', id: newId };
     }
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+}
+
+/** উপশাখার সাব উপশাখা (ইউনিট) যোগ/আপডেট — unit.id থাকলে আপডেট, না থাকলে নতুন */
+function saveUpashakhaUnit(upashakhaId, unit) {
+  try {
+    if (!unit || !String(unit.name || '').trim()) return { success: false, error: 'নাম লিখুন' };
+    const sheet = getOrCreateSheet_(SHEET_NAMES.UPASHAKHA, UPASHAKHA_HEADERS);
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return { success: false, error: 'উপশাখা পাওয়া যায়নি' };
+    const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    for (let i = 0; i < ids.length; i++) {
+      if (String(ids[i][0]) !== String(upashakhaId)) continue;
+      const rowIndex = i + 2;
+      let data = {};
+      try { data = JSON.parse(sheet.getRange(rowIndex, 4).getValue() || '{}'); } catch (e) { data = {}; }
+      const units = Array.isArray(data.units) ? data.units : [];
+      const clean = {
+        id: unit.id || ('T' + new Date().getTime()),
+        name: String(unit.name).trim(),
+        presidentId: unit.presidentId || '', presidentName: unit.presidentName || '', presidentMobile: unit.presidentMobile || '',
+        secretaryId: unit.secretaryId || '', secretaryName: unit.secretaryName || '', secretaryMobile: unit.secretaryMobile || ''
+      };
+      let isUpdate = false;
+      for (let j = 0; j < units.length; j++) {
+        if (unit.id && String(units[j].id) === String(unit.id)) { units[j] = clean; isUpdate = true; break; }
+      }
+      if (!isUpdate) units.push(clean);
+      data.units = units;
+      sheet.getRange(rowIndex, 4).setValue(JSON.stringify(data));
+      sheet.getRange(rowIndex, 6).setValue(new Date());
+      SpreadsheetApp.flush();
+      return { success: true, message: isUpdate ? 'তথ্য আপডেট করা হয়েছে' : 'নতুন তথ্য সংরক্ষণ করা হয়েছে', units: units };
+    }
+    return { success: false, error: 'উপশাখা পাওয়া যায়নি' };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+}
+
+function deleteUpashakhaUnit(upashakhaId, unitId) {
+  try {
+    const sheet = getOrCreateSheet_(SHEET_NAMES.UPASHAKHA, UPASHAKHA_HEADERS);
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return { success: false, error: 'উপশাখা পাওয়া যায়নি' };
+    const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    for (let i = 0; i < ids.length; i++) {
+      if (String(ids[i][0]) !== String(upashakhaId)) continue;
+      const rowIndex = i + 2;
+      let data = {};
+      try { data = JSON.parse(sheet.getRange(rowIndex, 4).getValue() || '{}'); } catch (e) { data = {}; }
+      const units = (Array.isArray(data.units) ? data.units : []).filter(function (u) { return String(u.id) !== String(unitId); });
+      data.units = units;
+      sheet.getRange(rowIndex, 4).setValue(JSON.stringify(data));
+      sheet.getRange(rowIndex, 6).setValue(new Date());
+      SpreadsheetApp.flush();
+      return { success: true, message: 'মুছে ফেলা হয়েছে', units: units };
+    }
+    return { success: false, error: 'উপশাখা পাওয়া যায়নি' };
   } catch (err) {
     return { success: false, error: err.message };
   }

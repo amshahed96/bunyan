@@ -534,7 +534,6 @@
         <div class="toggle-bar">
           <button type="button" class="btn btn-outline toggle-btn" id="branchFormToggleBtn">⚙️ শাখা সেটাপ</button>
           <button type="button" class="btn btn-outline toggle-btn" id="committeeFormToggleBtn">👥 কমিটি তথ্য</button>
-          <button type="button" class="btn btn-outline toggle-btn" id="zoneFormToggleBtn">🗺️ অঞ্চল তথ্য</button>
         </div>
         <div class="card" id="branchFormCard" style="display:none; margin-bottom:20px;">
           <h3 class="sub-title">শাখা সেটাপ</h3>
@@ -547,6 +546,7 @@
               <label>মান</label>
               <select id="branch-level">
                 <option value="">নির্বাচন করুন</option>
+                <option value="জেলা">জেলা</option>
                 <option value="উপজেলা">উপজেলা</option>
                 <option value="পৌরসভা">পৌরসভা</option>
                 <option value="ইউনিয়ন">ইউনিয়ন</option>
@@ -614,27 +614,6 @@
           </div>
         </div>
 
-        <!-- ================= অঞ্চল তথ্য (মূল শাখা) ================= -->
-        <div class="card" id="mainZoneCard" style="display:none; margin-bottom:20px;">
-          <h3 class="sub-title">অঞ্চল তথ্য</h3>
-
-          <div class="year-select-row">
-            <label style="margin:0;">অঞ্চল সংখ্যা</label>
-            <input type="number" id="mainZoneCount" value="0" min="0">
-          </div>
-
-          <table class="dhajjo-table">
-            <thead>
-              <tr><th>অঞ্চলের নাম</th><th>পরিচালকের নাম</th><th>মোবাইল</th><th>সহকারী পরিচালকের নাম</th><th>মোবাইল</th></tr>
-            </thead>
-            <tbody id="mainZonesBody"></tbody>
-          </table>
-
-          <div class="form-actions" style="margin-top:22px;">
-            <button type="button" class="btn btn-primary" id="mainZoneSaveBtn">💾 সংরক্ষণ</button>
-          </div>
-        </div>
-
         <!-- ================= শাখা তথ্য (প্রদর্শন) ================= -->
         <div class="card" id="branchViewCard" style="margin-bottom:20px;">
           <div class="list-head">
@@ -651,15 +630,6 @@
             <div class="list-icons"><button type="button" class="icon-btn" id="cvEditBtn" title="এডিট" aria-label="এডিট">✏️</button><button type="button" class="icon-btn" id="cvPrintBtn" title="প্রিন্ট" aria-label="প্রিন্ট">🖨️</button><button type="button" class="icon-btn" id="cvDeleteBtn" title="ডিলেট" aria-label="ডিলেট">🗑️</button></div>
           </div>
           <div id="committeeViewBody"><div class="no-result">লোড হচ্ছে...</div></div>
-        </div>
-
-        <!-- ================= অঞ্চল তথ্য (প্রদর্শন) ================= -->
-        <div class="card" id="zoneViewCard">
-          <div class="list-head">
-            <h3 class="sub-title" style="margin:0;">অঞ্চল তথ্য</h3>
-            <div class="list-icons"><button type="button" class="icon-btn" id="zvEditBtn" title="এডিট" aria-label="এডিট">✏️</button><button type="button" class="icon-btn" id="zvPrintBtn" title="প্রিন্ট" aria-label="প্রিন্ট">🖨️</button><button type="button" class="icon-btn" id="zvDeleteBtn" title="ডিলেট" aria-label="ডিলেট">🗑️</button></div>
-          </div>
-          <div id="zoneViewBody"><div class="no-result">লোড হচ্ছে...</div></div>
         </div>
       </section>
 
@@ -682,16 +652,8 @@
               <input type="text" id="uentry-name" placeholder="উপশাখার নাম লিখুন">
             </div>
             <div class="form-group">
-              <label>মান</label>
-              <select id="uentry-level">
-                <option value="">নির্বাচন করুন</option>
-                <option value="উপজেলা">উপজেলা</option>
-                <option value="পৌরসভা">পৌরসভা</option>
-                <option value="ইউনিয়ন">ইউনিয়ন</option>
-                <option value="ওয়ার্ড (পৌরসভা)">ওয়ার্ড (পৌরসভা)</option>
-                <option value="ওয়ার্ড">ওয়ার্ড</option>
-                <option value="ইউনিট">ইউনিট</option>
-              </select>
+              <label>এরিয়া</label>
+              <input type="text" id="uentry-area" placeholder="এরিয়া লিখুন">
             </div>
           </div>
 
@@ -720,20 +682,63 @@
             <select id="upashakha-select-picker">
               <option value="">নির্বাচন করুন</option>
             </select>
-            <p style="font-size:12.5px; color:#777; margin-top:6px;">নতুন উপশাখা যোগ করতে চাইলে প্রথমে "উপশাখা এন্ট্রি" ফরমে গিয়ে নাম ও মান দিয়ে এন্ট্রি করুন, এরপর এখানে সিলেক্ট করে বিস্তারিত (কমিটি, অঞ্চল) তথ্য যুক্ত করুন।</p>
+            <p style="font-size:12.5px; color:#777; margin-top:6px;">নতুন উপশাখা যোগ করতে চাইলে প্রথমে "উপশাখা এন্ট্রি" ফরমে গিয়ে নাম ও এরিয়া দিয়ে এন্ট্রি করুন, এরপর এখানে সিলেক্ট করে বিস্তারিত (কমিটি, অঞ্চল) তথ্য যুক্ত করুন।</p>
           </div>
+        </div>
+
+        <div class="toggle-bar" style="margin-top:16px;">
+          <button type="button" class="btn btn-outline toggle-btn" id="upSubUnitToggleBtn">🏘️ <span id="upSubUnitBtnLabel">ইউনিট</span></button>
+        </div>
+
+        <!-- ================= ইউনিট (সাব উপশাখা) সেটাপ ================= -->
+        <div class="card" id="upSubUnitCard" style="display:none; margin-top:0; margin-bottom:16px;">
+          <h3 class="sub-title"><span id="upSubUnitTitle">ইউনিট সেটাপ</span></h3>
+          <input type="hidden" id="upunit-id">
+          <div class="form-group">
+            <label id="upunit-name-label">ইউনিটের নাম</label>
+            <input type="text" id="upunit-name" placeholder="নাম লিখুন">
+          </div>
+          <div class="form-group-row">
+            <div class="form-group">
+              <label>সভাপতি</label>
+              <select id="upunit-president"><option value="">নির্বাচন করুন</option></select>
+            </div>
+            <div class="form-group">
+              <label>মোবাইল নং</label>
+              <input type="text" id="upunit-president-mobile" readonly placeholder="স্বয়ংক্রিয়ভাবে আসবে">
+            </div>
+          </div>
+          <div class="form-group-row">
+            <div class="form-group">
+              <label>সেক্রেটারী</label>
+              <select id="upunit-secretary"><option value="">নির্বাচন করুন</option></select>
+            </div>
+            <div class="form-group">
+              <label>মোবাইল নং</label>
+              <input type="text" id="upunit-secretary-mobile" readonly placeholder="স্বয়ংক্রিয়ভাবে আসবে">
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-primary" id="upunitSaveBtn">💾 সংরক্ষণ</button>
+            <button type="button" class="btn btn-secondary" id="upunitResetBtn">↺ রিসেট</button>
+          </div>
+
+          <hr class="divider">
+          <h3 class="sub-title" style="margin-bottom:8px;"><span id="upSubUnitListTitle">ইউনিটের তালিকা</span> <span id="upunitCount" style="font-weight:400;color:#666;font-size:13px;"></span></h3>
+          <div id="upunitList"><div class="no-result">কোনো তথ্য নেই</div></div>
         </div>
 
         <div class="card" style="margin-top:16px;">
           <input type="hidden" id="upashakha-id">
+          <input type="hidden" id="upashakha-level">
           <div class="form-group-row">
             <div class="form-group">
               <label>উপশাখার নাম</label>
               <input type="text" id="upashakha-name" disabled placeholder="উপরে থেকে নির্বাচন করুন">
             </div>
             <div class="form-group">
-              <label>মান</label>
-              <input type="text" id="upashakha-level" disabled placeholder="স্বয়ংক্রিয়ভাবে আসবে">
+              <label>এরিয়া</label>
+              <input type="text" id="upashakha-area" disabled placeholder="স্বয়ংক্রিয়ভাবে আসবে">
             </div>
           </div>
 
@@ -748,6 +753,7 @@
               <!-- আমীর, নায়েবে আমীর সারি, সেক্রেটারী, সহকারী সেক্রেটারী সারি — সব JS দিয়ে গতিশীলভাবে সঠিক ক্রমে তৈরি হবে -->
             </tbody>
           </table>
+          <button type="button" class="btn btn-outline btn-sm" id="upashakhaExtraOfficerBtn" style="margin-top:10px;">➕ আরো যোগ করুন</button>
 
           <hr class="divider">
           <div id="upashakhaZoneSection">
@@ -1051,11 +1057,13 @@
                 <label>উপশাখার মান</label>
                 <select id="urep-level">
                   <option value="">সকল</option>
+                  <option value="উপজেলা/পৌরসভা">উপজেলা/পৌরসভা</option>
                   <option value="উপজেলা">উপজেলা</option>
                   <option value="পৌরসভা">পৌরসভা</option>
                   <option value="ইউনিয়ন">ইউনিয়ন</option>
                   <option value="ওয়ার্ড (পৌরসভা)">ওয়ার্ড (পৌরসভা)</option>
                   <option value="ওয়ার্ড">ওয়ার্ড</option>
+                  <option value="অঞ্চল">অঞ্চল</option>
                   <option value="ইউনিট">ইউনিট</option>
                 </select>
               </div>
