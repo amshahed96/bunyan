@@ -42,6 +42,7 @@
           <ul class="nav-submenu" id="upashakhaSubmenu">
             <li><a href="#" class="nav-link sub-link" data-page="upashakha-entry">🧾 <span data-upname=" এন্ট্রি">উপশাখা এন্ট্রি</span></a></li>
             <li><a href="#" class="nav-link sub-link" data-page="upashakha-setup">⚙️ <span data-upname=" সেটাপ">উপশাখা সেটাপ</span></a></li>
+            <li><a href="#" class="nav-link sub-link" data-page="sub-upashakha">🏘️ <span id="subUpNavLabel">ইউনিট</span></a></li>
             <li><a href="#" class="nav-link sub-link" data-page="upashakha-dhajjo">💰 <span data-upname=" ধার্য্য">উপশাখা ধার্য্য</span></a></li>
           </ul>
         </li>
@@ -686,48 +687,6 @@
           </div>
         </div>
 
-        <div class="toggle-bar" style="margin-top:16px;">
-          <button type="button" class="btn btn-outline toggle-btn" id="upSubUnitToggleBtn">🏘️ <span id="upSubUnitBtnLabel">ইউনিট</span></button>
-        </div>
-
-        <!-- ================= ইউনিট (সাব উপশাখা) সেটাপ ================= -->
-        <div class="card" id="upSubUnitCard" style="display:none; margin-top:0; margin-bottom:16px;">
-          <h3 class="sub-title"><span id="upSubUnitTitle">ইউনিট সেটাপ</span></h3>
-          <input type="hidden" id="upunit-id">
-          <div class="form-group">
-            <label id="upunit-name-label">ইউনিটের নাম</label>
-            <input type="text" id="upunit-name" placeholder="নাম লিখুন">
-          </div>
-          <div class="form-group-row">
-            <div class="form-group">
-              <label>সভাপতি</label>
-              <select id="upunit-president"><option value="">নির্বাচন করুন</option></select>
-            </div>
-            <div class="form-group">
-              <label>মোবাইল নং</label>
-              <input type="text" id="upunit-president-mobile" readonly placeholder="স্বয়ংক্রিয়ভাবে আসবে">
-            </div>
-          </div>
-          <div class="form-group-row">
-            <div class="form-group">
-              <label>সেক্রেটারী</label>
-              <select id="upunit-secretary"><option value="">নির্বাচন করুন</option></select>
-            </div>
-            <div class="form-group">
-              <label>মোবাইল নং</label>
-              <input type="text" id="upunit-secretary-mobile" readonly placeholder="স্বয়ংক্রিয়ভাবে আসবে">
-            </div>
-          </div>
-          <div class="form-actions">
-            <button type="button" class="btn btn-primary" id="upunitSaveBtn">💾 সংরক্ষণ</button>
-            <button type="button" class="btn btn-secondary" id="upunitResetBtn">↺ রিসেট</button>
-          </div>
-
-          <hr class="divider">
-          <h3 class="sub-title" style="margin-bottom:8px;"><span id="upSubUnitListTitle">ইউনিটের তালিকা</span> <span id="upunitCount" style="font-weight:400;color:#666;font-size:13px;"></span></h3>
-          <div id="upunitList"><div class="no-result">কোনো তথ্য নেই</div></div>
-        </div>
-
         <div class="card" style="margin-top:16px;">
           <input type="hidden" id="upashakha-id">
           <input type="hidden" id="upashakha-level">
@@ -779,6 +738,65 @@
             <button type="button" class="btn btn-secondary" id="upashakhaResetBtn">↺ রিসেট</button>
             <button type="button" class="btn btn-outline" id="upashakhaPrintBtn">🖨️ প্রিন্ট</button>
           </div>
+        </div>
+      </section>
+
+      <!-- ================= সাব উপশাখা (ইউনিট) পেজ ================= -->
+      <section id="page-sub-upashakha" class="page">
+        <h2 class="page-title"><span id="subUpPageTitle">ইউনিট সেটাপ</span></h2>
+        <div class="toggle-bar">
+          <button type="button" class="btn btn-outline toggle-btn" id="subupFormToggleBtn">➕ <span id="subUpBtnLabel">ইউনিট</span> ফরম</button>
+        </div>
+
+        <div class="card" id="subupFormCard" style="display:none; margin-bottom:20px;">
+          <h3 class="sub-title"><span id="subUpFormTitle">ইউনিট ফরম</span></h3>
+          <input type="hidden" id="upunit-id">
+          <div class="form-group-row">
+            <div class="form-group">
+              <label>উপশাখার নাম</label>
+              <select id="upunit-upashakha"><option value="">নির্বাচন করুন</option></select>
+            </div>
+            <div class="form-group">
+              <label id="upunit-name-label">ইউনিটের নাম</label>
+              <input type="text" id="upunit-name" placeholder="নাম লিখুন">
+            </div>
+          </div>
+          <div class="form-group-row">
+            <div class="form-group">
+              <label>সভাপতি</label>
+              <select id="upunit-president"><option value="">নির্বাচন করুন</option></select>
+            </div>
+            <div class="form-group">
+              <label>মোবাইল নং</label>
+              <input type="text" id="upunit-president-mobile" readonly placeholder="স্বয়ংক্রিয়ভাবে আসবে">
+            </div>
+          </div>
+          <div class="form-group-row">
+            <div class="form-group">
+              <label>সেক্রেটারী</label>
+              <select id="upunit-secretary"><option value="">নির্বাচন করুন</option></select>
+            </div>
+            <div class="form-group">
+              <label>মোবাইল নং</label>
+              <input type="text" id="upunit-secretary-mobile" readonly placeholder="স্বয়ংক্রিয়ভাবে আসবে">
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-primary" id="upunitSaveBtn">💾 সংরক্ষণ</button>
+            <button type="button" class="btn btn-secondary" id="upunitResetBtn">↺ রিসেট</button>
+          </div>
+        </div>
+
+        <div class="card list-card" id="subupListCard" style="margin-top:0;">
+          <div class="list-head">
+            <h3 class="sub-title" style="margin:0;"><span id="subUpListTitle">ইউনিটের তালিকা</span> <span id="upunitCount" style="font-weight:400;color:#666;font-size:13px;"></span></h3>
+            <button type="button" class="btn btn-outline btn-sm" id="subupPrintBtn">🖨️ প্রিন্ট</button>
+          </div>
+          <div class="form-group" style="max-width:340px;">
+            <label>ফিল্টার</label>
+            <select id="subup-filter"><option value="">সকল</option></select>
+          </div>
+          <div id="upunitList"><div class="no-result">লোড হচ্ছে...</div></div>
         </div>
       </section>
 

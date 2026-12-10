@@ -789,8 +789,19 @@ function getOfficerNameList() {
 }
 
 /** উপশাখার হালকা তালিকা (সদস্য ফরমের শাখা ড্রপডাউন ও উপশাখা ধার্য্য ফরমের জন্য) */
+const UPASHAKHA_CACHE_KEY_ = 'upashakha_all_v2';
+
+function clearUpashakhaCache_() {
+  try { CacheService.getScriptCache().remove(UPASHAKHA_CACHE_KEY_); } catch (e) {}
+}
+
 function getAllUpashakha() {
   try {
+    // ক্যাশ থাকলে শীট না পড়েই দ্রুত ফেরত (যেকোনো সংরক্ষণ/ডিলেটে ক্যাশ মুছে যায়)
+    try {
+      const hit = CacheService.getScriptCache().get(UPASHAKHA_CACHE_KEY_);
+      if (hit) return { success: true, data: JSON.parse(hit) };
+    } catch (e) {}
     const sheet = getOrCreateSheet_(SHEET_NAMES.UPASHAKHA, UPASHAKHA_HEADERS);
     const lastRow = sheet.getLastRow();
     if (lastRow < 2) return { success: true, data: [] };
@@ -803,11 +814,15 @@ function getAllUpashakha() {
         return {
           id: r[0], name: r[1], level: normLevel_(r[2]),
           area: data.area || '',
-          unitCount: (data.units || []).length,
+          units: data.units || [],
           amirName: data.amir ? data.amir.name : '',
           amirMobile: data.amir ? data.amir.mobile : ''
         };
       });
+    try {
+      const json = JSON.stringify(list);
+      if (json.length < 90000) CacheService.getScriptCache().put(UPASHAKHA_CACHE_KEY_, json, 21600);
+    } catch (e) {}
     return { success: true, data: list };
   } catch (err) {
     return { success: false, error: err.message };
@@ -875,6 +890,7 @@ function saveUpashakhaEntry(formData) {
             sheet.getRange(rowIndex, 2, 1, 3).setValues([[formData.name, formData.level, JSON.stringify(data)]]);
             sheet.getRange(rowIndex, 6).setValue(new Date());
             SpreadsheetApp.flush();
+        clearUpashakhaCache_();
             return { success: true, message: 'উপশাখার তথ্য আপডেট করা হয়েছে', id: formData.id };
           }
         }
@@ -884,6 +900,7 @@ function saveUpashakhaEntry(formData) {
       const newId = 'U' + new Date().getTime();
       sheet.appendRow([newId, formData.name, formData.level, JSON.stringify({ area: area }), new Date(), new Date()]);
       SpreadsheetApp.flush();
+        clearUpashakhaCache_();
       return { success: true, message: 'নতুন উপশাখা এন্ট্রি সংরক্ষণ করা হয়েছে', id: newId };
     }
   } catch (err) {
@@ -915,6 +932,7 @@ function saveUpashakha(formData) {
             sheet.getRange(rowIndex, 2, 1, 3).setValues([[formData.name, formData.level || '', JSON.stringify(merged)]]);
             sheet.getRange(rowIndex, 6).setValue(new Date());
             SpreadsheetApp.flush();
+        clearUpashakhaCache_();
             return { success: true, message: 'উপশাখার তথ্য আপডেট করা হয়েছে', id: formData.id };
           }
         }
@@ -924,6 +942,7 @@ function saveUpashakha(formData) {
       const newId = 'U' + new Date().getTime();
       sheet.appendRow([newId, formData.name, formData.level || '', detailsJson, new Date(), new Date()]);
       SpreadsheetApp.flush();
+        clearUpashakhaCache_();
       return { success: true, message: 'নতুন উপশাখা সংরক্ষণ করা হয়েছে', id: newId };
     }
   } catch (err) {
@@ -960,6 +979,7 @@ function saveUpashakhaUnit(upashakhaId, unit) {
       sheet.getRange(rowIndex, 4).setValue(JSON.stringify(data));
       sheet.getRange(rowIndex, 6).setValue(new Date());
       SpreadsheetApp.flush();
+        clearUpashakhaCache_();
       return { success: true, message: isUpdate ? 'তথ্য আপডেট করা হয়েছে' : 'নতুন তথ্য সংরক্ষণ করা হয়েছে', units: units };
     }
     return { success: false, error: 'উপশাখা পাওয়া যায়নি' };
@@ -984,6 +1004,7 @@ function deleteUpashakhaUnit(upashakhaId, unitId) {
       sheet.getRange(rowIndex, 4).setValue(JSON.stringify(data));
       sheet.getRange(rowIndex, 6).setValue(new Date());
       SpreadsheetApp.flush();
+        clearUpashakhaCache_();
       return { success: true, message: 'মুছে ফেলা হয়েছে', units: units };
     }
     return { success: false, error: 'উপশাখা পাওয়া যায়নি' };
@@ -1002,6 +1023,7 @@ function deleteUpashakha(id) {
       if (String(ids[i][0]) === String(id)) {
         sheet.deleteRow(i + 2);
         SpreadsheetApp.flush();
+        clearUpashakhaCache_();
         return { success: true, message: 'উপশাখা মুছে ফেলা হয়েছে' };
       }
     }
