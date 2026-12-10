@@ -81,6 +81,7 @@
             <li><a href="#" class="nav-link sub-link" data-page="branch">⚙️ শাখা সেটাপ ও কমিটি</a></li>
             <li><a href="#" class="nav-link sub-link" data-page="kormo-parishad">👥 কর্মপরিষদ</a></li>
             <li><a href="#" class="nav-link sub-link" data-page="shura-sodossho">🕌 শুরা সদস্য</a></li>
+            <li><a href="#" class="nav-link sub-link" data-page="porikolpona">🎯 পরিকল্পনা</a></li>
           </ul>
         </li>
       </ul>
@@ -119,6 +120,11 @@
             <div class="stat-label">মোট সহযোগী সদস্য</div>
           </div>
           <div class="stat-card">
+            <div class="stat-icon">🌿</div>
+            <div class="stat-value" id="stat-sudhi">০</div>
+            <div class="stat-label">মোট সুধী</div>
+          </div>
+          <div class="stat-card">
             <div class="stat-icon">🏘️</div>
             <div class="stat-value" id="stat-wardshakha">০</div>
             <div class="stat-label" id="stat-wardshakha-label">মোট ওয়ার্ড শাখা</div>
@@ -135,6 +141,18 @@
           </div>
         </div>
         <div class="loading-msg" id="homeLoading">তথ্য লোড হচ্ছে...</div>
+
+        <!-- পরিকল্পনা বনাম বাস্তবায়ন -->
+        <div class="card" id="homePlanCard" style="display:none; margin-top:20px;">
+          <div class="list-head">
+            <h3 class="sub-title" style="margin:0;">🎯 <span id="homePlanTitle">পরিকল্পনা ও বাস্তবায়ন</span></h3>
+            <div style="display:flex; align-items:center; gap:8px; flex:0 0 auto;">
+              <select id="homePlanYear" aria-label="সাল" style="width:auto; min-width:100px;"></select>
+              <button type="button" class="btn btn-outline btn-sm" id="homePlanPrintBtn">🖨️ প্রিন্ট</button>
+            </div>
+          </div>
+          <div id="homePlanTable" class="list-scroll compact"></div>
+        </div>
       </section>
 
       <!-- ================= আমাদের সম্পর্কে পেজ ================= -->
@@ -224,6 +242,7 @@
                 <option value="অগ্রসর কর্মী">অগ্রসর কর্মী</option>
                 <option value="কর্মী">কর্মী</option>
                 <option value="সহযোগী সদস্য">সহযোগী সদস্য</option>
+                <option value="সুধী">সুধী</option>
               </select>
             </div>
           </div>
@@ -263,6 +282,7 @@
                   <option value="অগ্রসর কর্মী">অগ্রসর কর্মী</option>
                   <option value="কর্মী">কর্মী</option>
                   <option value="সহযোগী সদস্য">সহযোগী সদস্য</option>
+                  <option value="সুধী">সুধী</option>
                 </select>
               </div>
             </div>
@@ -431,6 +451,7 @@
                 <option value="অগ্রসর কর্মী">অগ্রসর কর্মী</option>
                 <option value="কর্মী">কর্মী</option>
                 <option value="সহযোগী সদস্য">সহযোগী সদস্য</option>
+                <option value="সুধী">সুধী</option>
               </select>
             </div>
           </div>
@@ -767,6 +788,10 @@
             <label>এরিয়া</label>
             <input type="text" id="upunit-area" placeholder="এরিয়া লিখুন">
           </div>
+          <div class="form-group">
+            <label>তারিখ</label>
+            <input type="date" id="upunit-date">
+          </div>
           <div class="form-group-row">
             <div class="form-group">
               <label>সভাপতি</label>
@@ -802,6 +827,71 @@
             </div>
           </div>
           <div id="upunitList"><div class="no-result">লোড হচ্ছে...</div></div>
+        </div>
+      </section>
+
+      <!-- ================= পরিকল্পনা ================= -->
+      <section id="page-porikolpona" class="page">
+        <style>
+          /* পরিকল্পনা ফরমের কমপ্যাক্ট বিন্যাস (এই ফাইলেই, আলাদা CSS ফাইল ছাড়া কাজ করে) */
+          #page-porikolpona .pln-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 260px)); gap: 12px 16px; margin-bottom: 6px; }
+          #page-porikolpona .pln-box { border: 1px solid #dfe8e2; border-radius: 8px; padding: 10px 12px 12px; margin-top: 14px; background: #fafcfb; }
+          #page-porikolpona .pln-sec { margin: 0 0 10px; font-size: 14.5px; color: #0d5c3a; border: 0; padding: 0; }
+          #page-porikolpona .pln-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 12px; }
+          #page-porikolpona .pln-grid .form-group,
+          #page-porikolpona .pln-top .form-group { margin-bottom: 0; }
+          #page-porikolpona .pln-grid label,
+          #page-porikolpona .pln-top label { font-size: 12.5px; margin-bottom: 3px; display: block; }
+          #page-porikolpona .pln-grid input,
+          #page-porikolpona .pln-top input { width: 100%; box-sizing: border-box; padding: 6px 9px; font-size: 14px; }
+          #page-porikolpona .pln-cell { font-size: 12.5px; line-height: 1.7; white-space: nowrap; }
+          @media (max-width: 600px) {
+            #page-porikolpona .pln-grid { grid-template-columns: repeat(2, 1fr); }
+          }
+        </style>
+        <div class="page-header-row">
+          <h2 class="page-title">পরিকল্পনা</h2>
+          <div class="page-actions">
+            <button type="button" class="btn btn-outline toggle-btn" id="plnFormToggleBtn">➕ পরিকল্পনা ফরম</button>
+          </div>
+        </div>
+
+        <div class="card" id="plnFormCard" style="display:none; margin-bottom:20px;">
+          <h3 class="sub-title">পরিকল্পনা ফরম</h3>
+          <input type="hidden" id="pln-id">
+          <div class="pln-top">
+            <div class="form-group">
+              <label>সাল</label>
+              <input type="number" id="pln-year" min="1990" max="2200" step="1" inputmode="numeric" placeholder="যেমন: ২০২৬">
+            </div>
+            <div class="form-group">
+              <label>তারিখ (পরিকল্পনা গ্রহণের তারিখ)</label>
+              <input type="date" id="pln-date">
+            </div>
+          </div>
+          <div class="pln-box">
+            <h4 class="pln-sec">👥 জনশক্তি</h4>
+            <div class="pln-grid" id="plnManpowerFields"></div>
+          </div>
+          <div class="pln-box">
+            <h4 class="pln-sec">📋 প্রোগ্রামাদি</h4>
+            <div class="pln-grid" id="plnProgramFields"></div>
+          </div>
+          <div class="pln-box">
+            <h4 class="pln-sec">🏦 বায়তুলমাল (টাকা)</h4>
+            <div class="pln-grid" id="plnBaitFields"></div>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-primary" id="plnSaveBtn">💾 সংরক্ষণ</button>
+            <button type="button" class="btn btn-secondary" id="plnResetBtn">✖ বাতিল</button>
+          </div>
+        </div>
+
+        <div class="card list-card" id="plnListCard" style="margin-top:0;">
+          <div class="list-head">
+            <h3 class="sub-title" style="margin:0;">পরিকল্পনার তালিকা <span id="plnCount" style="font-weight:400;color:#666;font-size:13px;"></span></h3>
+          </div>
+          <div id="plnList" class="list-scroll compact"><div class="no-result">লোড হচ্ছে...</div></div>
         </div>
       </section>
 
@@ -919,6 +1009,7 @@
                   <option value="অগ্রসর কর্মী">অগ্রসর কর্মী</option>
                   <option value="কর্মী">কর্মী</option>
                   <option value="সহযোগী সদস্য">সহযোগী সদস্য</option>
+                  <option value="সুধী">সুধী</option>
                 </select>
               </div>
             </div>
@@ -1036,6 +1127,7 @@
                 <option value="অগ্রসর কর্মী">অগ্রসর কর্মী</option>
                 <option value="কর্মী">কর্মী</option>
                 <option value="সহযোগী সদস্য">সহযোগী সদস্য</option>
+                <option value="সুধী">সুধী</option>
               </select>
             </div>
           </div>
@@ -4030,6 +4122,7 @@
           <option value="অগ্রসর কর্মী">অগ্রসর কর্মী</option>
           <option value="কর্মী">কর্মী</option>
           <option value="সহযোগী সদস্য">সহযোগী সদস্য</option>
+          <option value="সুধী">সুধী</option>
         </select>
       </div>
       <div class="form-actions" style="margin-top:16px;">

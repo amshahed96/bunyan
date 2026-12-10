@@ -19,6 +19,7 @@ document.addEventListener('DOMContentLoaded', function () {
     initUpashakhaIncome();
     initTxnModules_();
     initSticker_();
+    initPorikolpona_();
     initMashikAyByay();
     initMashikAyByayReport();
     initMashikNirbachon();
@@ -320,7 +321,8 @@ document.addEventListener('DOMContentLoaded', function () {
     ssFormCard: 'ssViewCard',
     branchFormCard: 'branchViewCard',
     committeeCard: 'committeeViewCard',
-    subupFormCard: 'subupListCard'
+    subupFormCard: 'subupListCard',
+    plnFormCard: 'plnListCard'
   };
 
   function bindFormToggle_(btnId, cardId) {
@@ -350,7 +352,8 @@ document.addEventListener('DOMContentLoaded', function () {
     'zakat-ay': [['zaFormToggleBtn', 'zaFormCard']],
     'zakat-byay': [['zbFormToggleBtn', 'zbFormCard']],
     'manobik-sohayota': [['msFormToggleBtn', 'msFormCard']],
-    'sticker': [['stkFormToggleBtn', 'stkFormCard']]
+    'sticker': [['stkFormToggleBtn', 'stkFormCard']],
+    'porikolpona': [['plnFormToggleBtn', 'plnFormCard']]
   };
   }
 
@@ -430,6 +433,7 @@ document.addEventListener('DOMContentLoaded', function () {
       'zakat-byay': function () { _txnEnter_('zb'); },
       'manobik-sohayota': function () { _txnEnter_('ms'); },
       'sticker': function () { if (_stkApi_) { _stkApi_.reset(); _stkApi_.load(); } },
+      'porikolpona': function () { if (_plnApi_) { _plnApi_.reset(); _plnApi_.load(); } },
       'prakashona-talika': function () { resetPtForm_(); refreshTalika_(); },
       'prakashona-kroy': function () { resetPkForm(); loadPkList(); },
       'prakashona-bikroy': function () { resetPbForm(); loadPbList(); },
@@ -745,10 +749,12 @@ document.addEventListener('DOMContentLoaded', function () {
           document.getElementById('stat-agroshor').textContent = toBnNumber(d.totalAgroshorKormi);
           document.getElementById('stat-kormi').textContent = toBnNumber(d.totalKormi);
           document.getElementById('stat-sohojogi').textContent = toBnNumber(d.totalSohojogi);
+          document.getElementById('stat-sudhi').textContent = toBnNumber(d.totalSudhi || 0);
           _homeStats_ = d;
           updateSubBranchCard_();
           document.getElementById('stat-unit').textContent = toBnNumber(d.totalUnit);
           document.getElementById('stat-boi').textContent = toBnNumber(d.totalBoi);
+          loadHomePlan_('');
         } else {
           showToast('পরিসংখ্যান লোড করতে সমস্যা হয়েছে', 'error');
         }
@@ -2506,7 +2512,7 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   function resetUnitForm_(keepUpashakha) {
-    ['upunit-id', 'upunit-name', 'upunit-area', 'upunit-president-mobile', 'upunit-secretary-mobile'].forEach(function (id) {
+    ['upunit-id', 'upunit-name', 'upunit-area', 'upunit-date', 'upunit-president-mobile', 'upunit-secretary-mobile'].forEach(function (id) {
       const el = document.getElementById(id); if (el) el.value = '';
     });
     ['upunit-president', 'upunit-secretary'].forEach(function (id) {
@@ -2532,6 +2538,7 @@ document.addEventListener('DOMContentLoaded', function () {
       id: editId,
       name: name,
       area: document.getElementById('upunit-area').value.trim(),
+      date: formatDateForSheet(document.getElementById('upunit-date').value),
       presidentId: pId, presidentName: p.name, presidentMobile: p.mobile,
       secretaryId: sId, secretaryName: s.name, secretaryMobile: s.mobile
     };
@@ -2584,10 +2591,11 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     countEl.textContent = '(মোট ' + toBnNumber(rows.length) + 'টি)';
     const n = subUnitName_();
-    let html = '<div class="list-scroll compact"><table class="dhajjo-table"><thead><tr><th>ক্রম</th><th>' + escapeHtml(_upName_) + '</th><th>' + escapeHtml(upGen_(n)) + ' নাম</th><th>এরিয়া</th><th>সভাপতির নাম</th><th>মোবাইল নং</th><th>সেক্রেটারী</th><th>মোবাইল নং</th><th>অ্যাকশন</th></tr></thead><tbody>';
+    let html = '<div class="list-scroll compact"><table class="dhajjo-table"><thead><tr><th>ক্রম</th><th>' + escapeHtml(_upName_) + '</th><th>' + escapeHtml(upGen_(n)) + ' নাম</th><th>এরিয়া</th><th>তারিখ</th><th>সভাপতির নাম</th><th>মোবাইল নং</th><th>সেক্রেটারী</th><th>মোবাইল নং</th><th>অ্যাকশন</th></tr></thead><tbody>';
     rows.forEach(function (u, idx) {
       html += '<tr><td>' + toBnNumber(idx + 1) + '</td><td>' + escapeHtml(u.upashakhaName) + '</td><td>' + escapeHtml(u.name) + '</td>' +
         '<td>' + escapeHtml(u.area || '—') + '</td>' +
+        '<td>' + escapeHtml(u.date || '—') + '</td>' +
         '<td>' + escapeHtml(u.presidentName || '—') + '</td><td>' + escapeHtml(u.presidentMobile || '—') + '</td>' +
         '<td>' + escapeHtml(u.secretaryName || '—') + '</td><td>' + escapeHtml(u.secretaryMobile || '—') + '</td>' +
         '<td><button type="button" class="icon-btn" data-act="edit" data-idx="' + idx + '" title="এডিট" aria-label="এডিট">✏️</button> ' +
@@ -2605,9 +2613,9 @@ document.addEventListener('DOMContentLoaded', function () {
     const fSel = document.getElementById('subup-filter');
     const fText = fSel.value ? (_upName_ + ': ' + fSel.options[fSel.selectedIndex].textContent) : ('সকল ' + _upName_);
     printOfficialList_(upGen_(n) + ' তালিকা', fText,
-      ['ক্রম', _upName_, upGen_(n) + ' নাম', 'এরিয়া', 'সভাপতি', 'মোবাইল', 'সেক্রেটারী', 'মোবাইল'],
+      ['ক্রম', _upName_, upGen_(n) + ' নাম', 'এরিয়া', 'তারিখ', 'সভাপতি', 'মোবাইল', 'সেক্রেটারী', 'মোবাইল'],
       rows.map(function (u, i) {
-        return [toBnNumber(i + 1), u.upashakhaName, u.name, u.area || '—', u.presidentName || '—', u.presidentMobile || '—', u.secretaryName || '—', u.secretaryMobile || '—'];
+        return [toBnNumber(i + 1), u.upashakhaName, u.name, u.area || '—', u.date || '—', u.presidentName || '—', u.presidentMobile || '—', u.secretaryName || '—', u.secretaryMobile || '—'];
       }),
       'মোট ' + upGen_(n).replace(/র$/, '') + ': ' + toBnNumber(rows.length) + 'টি');
   }
@@ -2621,6 +2629,7 @@ document.addEventListener('DOMContentLoaded', function () {
     up.disabled = true;   // এডিটে উপশাখা বদলানো যাবে না
     document.getElementById('upunit-name').value = u.name || '';
     document.getElementById('upunit-area').value = u.area || '';
+    document.getElementById('upunit-date').value = toInputDate(u.date);
     document.getElementById('upunit-president').value = u.presidentId || '';
     document.getElementById('upunit-president-mobile').value = u.presidentMobile || '';
     document.getElementById('upunit-secretary').value = u.secretaryId || '';
@@ -2654,6 +2663,7 @@ document.addEventListener('DOMContentLoaded', function () {
       u.upashakhaName ? (_upName_ + ': ' + u.upashakhaName) : '',
       n + ': ' + u.name,
       u.area ? ('এরিয়া: ' + u.area) : '',
+      u.date ? ('তারিখ: ' + u.date) : '',
       'সভাপতি: ' + (u.presidentName || '—') + (u.presidentMobile ? ' (' + u.presidentMobile + ')' : ''),
       'সেক্রেটারী: ' + (u.secretaryName || '—') + (u.secretaryMobile ? ' (' + u.secretaryMobile + ')' : '')
     ].filter(Boolean);
@@ -2665,6 +2675,231 @@ document.addEventListener('DOMContentLoaded', function () {
     } else {
       window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
     }
+  }
+
+
+  // ==================== পরিকল্পনা ====================
+  const PLN_DEF_ = {
+    manpower: [['rukon', 'রুকন বৃদ্ধি'], ['kormi', 'কর্মী বৃদ্ধি'], ['sohayogi', 'সহযোগী বৃদ্ধি'], ['sudhi', 'সুধী বৃদ্ধি'], ['unit', 'ইউনিট বৃদ্ধি']],
+    programs: [['kp', 'কর্মপরিষদ/টীম বৈঠক'], ['shura', 'শুরা বৈঠক'], ['rukonB', 'রুকন বৈঠক'], ['pathchokro', 'পাঠচক্র'], ['dayitto', 'দায়িত্বশীল বৈঠক'],
+               ['kormiB', 'কর্মী বৈঠক'], ['sadharon', 'সাধারণ সভা'], ['tarbiyat', 'তারবিয়াত'], ['dawati', 'দাওয়াতি গ্রুপ'], ['kormiAlochona', 'কর্মী আলোচনা চক্র']],
+    baitulmal: [['rukon', 'রুকন'], ['kormi', 'কর্মী'], ['sohayogi', 'সহযোগী'], ['sudhi', 'সুধী']]
+  };
+  const PLN_SECTIONS_ = [['manpower', 'জনশক্তি', 'plnManpowerFields'], ['programs', 'প্রোগ্রামাদি', 'plnProgramFields'], ['baitulmal', 'বায়তুলমাল (টাকা)', 'plnBaitFields']];
+  let _plnApi_ = null;
+
+  function plnNum_(v) {
+    const n = parseFloat(toEnglishDigits(v));
+    return isNaN(n) ? 0 : n;
+  }
+
+  function initPorikolpona_() {
+    let editId = '';
+    let all = [];
+    const $ = function (id) { return document.getElementById(id); };
+
+    // ইনপুট ঘরগুলো সংজ্ঞা থেকে তৈরি
+    PLN_SECTIONS_.forEach(function (sec) {
+      $(sec[2]).innerHTML = PLN_DEF_[sec[0]].map(function (it) {
+        return '<div class="form-group"><label>' + escapeHtml(it[1]) + '</label>' +
+          '<input type="number" min="0" step="any" inputmode="decimal" id="pln-' + sec[0] + '-' + it[0] + '" placeholder="০"></div>';
+      }).join('');
+    });
+
+    function reset() {
+      editId = '';
+      $('pln-id').value = '';
+      $('pln-year').value = '';
+      $('pln-date').value = '';
+      PLN_SECTIONS_.forEach(function (sec) {
+        PLN_DEF_[sec[0]].forEach(function (it) { $('pln-' + sec[0] + '-' + it[0]).value = ''; });
+      });
+      $('plnSaveBtn').textContent = '💾 সংরক্ষণ';
+    }
+
+    function readData() {
+      const data = {};
+      PLN_SECTIONS_.forEach(function (sec) {
+        data[sec[0]] = {};
+        PLN_DEF_[sec[0]].forEach(function (it) { data[sec[0]][it[0]] = plnNum_($('pln-' + sec[0] + '-' + it[0]).value); });
+      });
+      return data;
+    }
+
+    function load() {
+      const box = $('plnList');
+      box.innerHTML = '<div class="no-result">লোড হচ্ছে...</div>';
+      google.script.run
+        .withSuccessHandler(function (res) {
+          all = (res && res.success && res.data) ? res.data : [];
+          renderList();
+        })
+        .withFailureHandler(function () { box.innerHTML = '<div class="no-result">লোড করতে সমস্যা হয়েছে</div>'; })
+        .getPorikolponaList();
+    }
+
+    // একটি অংশের সারাংশ (শুধু যেগুলোর মান ০ এর বেশি)
+    function summary(rec, secKey) {
+      const d = (rec.data && rec.data[secKey]) || {};
+      const lines = PLN_DEF_[secKey].filter(function (it) { return plnNum_(d[it[0]]) > 0; })
+        .map(function (it) { return escapeHtml(it[1]) + ': ' + toBnNumber(plnNum_(d[it[0]])); });
+      return lines.length ? lines.join('<br>') : '—';
+    }
+
+    function renderList() {
+      const box = $('plnList');
+      if (!all.length) { box.innerHTML = '<div class="no-result">কোনো পরিকল্পনা নেই</div>'; $('plnCount').textContent = ''; return; }
+      $('plnCount').textContent = '(মোট ' + toBnNumber(all.length) + 'টি)';
+      let html = '<table class="dhajjo-table"><thead><tr><th>ক্রম</th><th>সাল</th><th>তারিখ</th><th>জনশক্তি</th><th>প্রোগ্রামাদি</th><th>বায়তুলমাল</th><th>অ্যাকশন</th></tr></thead><tbody>';
+      all.forEach(function (r, idx) {
+        html += '<tr><td>' + toBnNumber(idx + 1) + '</td><td>' + escapeHtml(toBnNumber(r.year)) + '</td><td>' + escapeHtml(r.date || '—') + '</td>' +
+          '<td class="pln-cell">' + summary(r, 'manpower') + '</td>' +
+          '<td class="pln-cell">' + summary(r, 'programs') + '</td>' +
+          '<td class="pln-cell">' + summary(r, 'baitulmal') + '</td>' +
+          '<td><button type="button" class="icon-btn" data-act="edit" data-idx="' + idx + '" title="এডিট" aria-label="এডিট">✏️</button> ' +
+          '<button type="button" class="icon-btn" data-act="delete" data-idx="' + idx + '" title="ডিলেট" aria-label="ডিলেট">🗑️</button> ' +
+          '<button type="button" class="icon-btn" data-act="print" data-idx="' + idx + '" title="প্রিন্ট" aria-label="প্রিন্ট">🖨️</button></td></tr>';
+      });
+      box.innerHTML = html + '</tbody></table>';
+      bindRowActions_(box, all, { edit: editRec, delete: deleteRec, print: printRec });
+    }
+
+    function editRec(r) {
+      reset();
+      editId = r.id;
+      $('pln-id').value = r.id;
+      $('pln-year').value = r.year;
+      $('pln-date').value = toInputDate(r.date);
+      PLN_SECTIONS_.forEach(function (sec) {
+        const d = (r.data && r.data[sec[0]]) || {};
+        PLN_DEF_[sec[0]].forEach(function (it) {
+          const v = plnNum_(d[it[0]]);
+          $('pln-' + sec[0] + '-' + it[0]).value = v ? v : '';
+        });
+      });
+      $('plnSaveBtn').textContent = '🔄 আপডেট';
+      setFormCardOpen_('plnFormCard', 'plnFormToggleBtn', true, true);
+    }
+
+    function deleteRec(r) {
+      if (!confirm('আপনি কি নিশ্চিত ' + toBnNumber(r.year) + ' সালের পরিকল্পনা মুছে ফেলতে চান?')) return;
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (res.success) {
+            showToast(res.message, 'success');
+            if (editId === r.id) reset();
+            load();
+            loadHomePlan_('');
+          } else { showToast('সমস্যা হয়েছে: ' + res.error, 'error'); }
+        })
+        .withFailureHandler(function (err) { showToast('সমস্যা হয়েছে: ' + err.message, 'error'); })
+        .deletePorikolpona(r.id);
+    }
+
+    function printRec(r) {
+      const rows = [];
+      let n = 0;
+      PLN_SECTIONS_.forEach(function (sec) {
+        rows.push(['', '— ' + sec[1] + ' —', '']);
+        const d = (r.data && r.data[sec[0]]) || {};
+        PLN_DEF_[sec[0]].forEach(function (it) {
+          n++;
+          rows.push([toBnNumber(n), it[1], toBnNumber(plnNum_(d[it[0]]))]);
+        });
+      });
+      printOfficialList_(toBnNumber(r.year) + ' সালের পরিকল্পনা', 'পরিকল্পনা গ্রহণের তারিখ: ' + (r.date || '—'),
+        ['ক্রম', 'বিষয়', 'লক্ষ্যমাত্রা'], rows, '');
+    }
+
+    function submit() {
+      const year = parseInt(toEnglishDigits($('pln-year').value), 10);
+      if (!year) { showToast('অনুগ্রহ করে সাল দিন', 'error'); return; }
+      if (!$('pln-date').value) { showToast('অনুগ্রহ করে পরিকল্পনা গ্রহণের তারিখ দিন', 'error'); return; }
+      const isEdit = !!editId;
+      const payload = { id: editId, year: year, date: formatDateForSheet($('pln-date').value), data: readData() };
+      const btn = $('plnSaveBtn');
+      btn.disabled = true;
+      google.script.run
+        .withSuccessHandler(function (res) {
+          btn.disabled = false;
+          if (res.success) {
+            showToast(res.message, 'success');
+            reset();
+            setFormCardOpen_('plnFormCard', 'plnFormToggleBtn', false, false);
+            load();
+            loadHomePlan_('');
+          } else { showToast('সমস্যা হয়েছে: ' + res.error, 'error'); }
+        })
+        .withFailureHandler(function (err) { btn.disabled = false; showToast('সমস্যা হয়েছে: ' + err.message, 'error'); })
+        .savePorikolpona(payload);
+    }
+
+    $('plnSaveBtn').addEventListener('click', submit);
+    $('plnResetBtn').addEventListener('click', function () {
+      reset();
+      setFormCardOpen_('plnFormCard', 'plnFormToggleBtn', false, false);
+    });
+    $('homePlanYear').addEventListener('change', function () { loadHomePlan_(this.value); });
+    $('homePlanPrintBtn').addEventListener('click', printHomePlan_);
+
+    _plnApi_ = { reset: reset, load: load };
+    reset();
+  }
+
+  // ---------- ড্যাশবোর্ড: টার্গেট / বাস্তবায়ন / হার ----------
+  let _homePlan_ = null;
+
+  function homePlanRows_(ov) {
+    const rows = [];   // { sec: 'নাম' } অথবা { label, target, actual, money }
+    PLN_SECTIONS_.forEach(function (sec) {
+      rows.push({ sec: sec[1] });
+      const plan = (ov.plan.data && ov.plan.data[sec[0]]) || {};
+      const act = (ov.actual && ov.actual[sec[0]]) || {};   // প্রোগ্রামাদির বাস্তবায়ন ফরম পরে যুক্ত হবে — এখন ০
+      PLN_DEF_[sec[0]].forEach(function (it) {
+        rows.push({ label: it[1], target: plnNum_(plan[it[0]]), actual: plnNum_(act[it[0]]), money: sec[0] === 'baitulmal' });
+      });
+    });
+    return rows;
+  }
+
+  function planRate_(t, a) { return t > 0 ? Math.round((a / t) * 1000) / 10 : null; }
+
+  function loadHomePlan_(year) {
+    google.script.run
+      .withSuccessHandler(function (res) {
+        const card = document.getElementById('homePlanCard');
+        if (!res || !res.success || !res.data || !res.data.years || !res.data.years.length) { card.style.display = 'none'; _homePlan_ = null; return; }
+        _homePlan_ = res.data;
+        card.style.display = 'block';
+        const sel = document.getElementById('homePlanYear');
+        sel.innerHTML = res.data.years.map(function (y) { return '<option value="' + y + '">' + escapeHtml(toBnNumber(y)) + '</option>'; }).join('');
+        sel.value = String(res.data.year);
+        document.getElementById('homePlanTitle').textContent = toBnNumber(res.data.year) + ' সালের পরিকল্পনা ও বাস্তবায়ন';
+        let html = '<table class="dhajjo-table"><thead><tr><th>বিষয়</th><th>টার্গেট</th><th>বাস্তবায়ন</th><th>বাস্তবায়নের হার</th></tr></thead><tbody>';
+        homePlanRows_(res.data).forEach(function (r) {
+          if (r.sec) { html += '<tr class="plan-sec-row"><td colspan="4">' + escapeHtml(r.sec) + '</td></tr>'; return; }
+          const rate = planRate_(r.target, r.actual);
+          const bar = rate === null ? '' : '<div class="plan-bar"><span style="width:' + Math.min(100, rate) + '%"></span></div>';
+          html += '<tr><td>' + escapeHtml(r.label) + '</td><td>' + toBnNumber(r.target) + '</td><td>' + toBnNumber(r.actual) + '</td>' +
+            '<td>' + (rate === null ? '—' : toBnNumber(rate) + '%') + bar + '</td></tr>';
+        });
+        document.getElementById('homePlanTable').innerHTML = html + '</tbody></table>';
+      })
+      .withFailureHandler(function () { /* ড্যাশবোর্ডের অন্য অংশ যেন না আটকায় */ })
+      .getPorikolponaOverview(year || '');
+  }
+
+  function printHomePlan_() {
+    if (!_homePlan_) { showToast('প্রিন্ট করার মতো পরিকল্পনা নেই', 'error'); return; }
+    const rows = [];
+    homePlanRows_(_homePlan_).forEach(function (r) {
+      if (r.sec) { rows.push(['— ' + r.sec + ' —', '', '', '']); return; }
+      const rate = planRate_(r.target, r.actual);
+      rows.push([r.label, toBnNumber(r.target), toBnNumber(r.actual), rate === null ? '—' : toBnNumber(rate) + '%']);
+    });
+    printOfficialList_(toBnNumber(_homePlan_.year) + ' সালের পরিকল্পনা ও বাস্তবায়ন',
+      'পরিকল্পনা গ্রহণের তারিখ: ' + (_homePlan_.plan.date || '—'),
+      ['বিষয়', 'টার্গেট', 'বাস্তবায়ন', 'বাস্তবায়নের হার'], rows, '');
   }
 
   // ==================== উপশাখা ধার্য্য ====================
@@ -3620,27 +3855,18 @@ document.addEventListener('DOMContentLoaded', function () {
       const box = $('stkList');
       if (!all.length) { box.innerHTML = '<div class="no-result">কোনো স্টীকার নেই</div>'; $('stkCount').textContent = ''; return; }
       $('stkCount').textContent = '(মোট ' + toBnNumber(all.length) + 'টি)';
-      let html = '<table class="dhajjo-table"><thead><tr><th>স্টীকার</th><th>কর্মসূচির নাম</th><th>সময়</th><th>সাইজ (ইঞ্চি)</th><th>অ্যাকশন</th></tr></thead><tbody>';
+      let html = '<table class="dhajjo-table"><thead><tr><th>ক্রম</th><th>কর্মসূচির নাম</th><th>সময়</th><th>সাইজ (ইঞ্চি)</th><th>অ্যাকশন</th></tr></thead><tbody>';
       all.forEach(function (r, idx) {
-        html += '<tr><td><img class="stk-thumb" data-thumb="' + idx + '" alt=""></td>' +
+        html += '<tr><td>' + toBnNumber(idx + 1) + '</td>' +
           '<td class="col-wrap">' + escapeHtml(r.title || '—') + '</td>' +
           '<td class="col-wrap">' + escapeHtml(stkWhen_(r) || '—') + '</td>' +
           '<td>' + escapeHtml(toBnNumber(r.width) + ' × ' + toBnNumber(r.height)) + '</td>' +
           '<td>' + actionIcons_(idx, ['edit', 'delete']).replace('</button> <button', '</button> <button') +
-          ' <button type="button" class="icon-btn" data-act="share" data-idx="' + idx + '" title="শেয়ার" aria-label="শেয়ার">📤</button></td></tr>';
+          ' <button type="button" class="icon-btn" data-act="share" data-idx="' + idx + '" title="শেয়ার" aria-label="শেয়ার">📤</button>' +
+          ' <button type="button" class="btn btn-outline btn-sm" data-act="preview" data-idx="' + idx + '">👁️ প্রিভিউ</button></td></tr>';
       });
       box.innerHTML = html + '</tbody></table>';
-      bindRowActions_(box, all, { edit: editRec, delete: deleteRec, share: stkShare_ });
-
-      const draw = function () {
-        box.querySelectorAll('img[data-thumb]').forEach(function (img) {
-          const r = all[parseInt(img.getAttribute('data-thumb'), 10)];
-          if (!r) return;
-          try { img.src = stkRender_(r, 220).toDataURL('image/png'); } catch (e) { /* থাম্বনেইল ব্যর্থ হলে ফাঁকা থাকবে */ }
-          img.addEventListener('click', function () { openPreview(r); });
-        });
-      };
-      if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw); else draw();
+      bindRowActions_(box, all, { edit: editRec, delete: deleteRec, share: stkShare_, preview: openPreview });
     }
 
     function openPreview(rec) {

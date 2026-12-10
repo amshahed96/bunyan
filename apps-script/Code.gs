@@ -37,7 +37,8 @@ const SHEET_NAMES = {
   MANOBIK_SOHAYOTA: 'ManobikSohayota',
   BAYULMAL_BYAY: 'BaitulmalByay',
   BISHESH_AY: 'BisheshAy',
-  STICKER: 'Sticker'
+  STICKER: 'Sticker',
+  PORIKOLPONA: 'Porikolpona'
 };
 
 const BN_MONTHS = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
@@ -80,7 +81,7 @@ function calcMonthlyRateAssessedTotal_(rateHistorySorted, targetYear, targetMont
 }
 
 const JONOSHOKTI_HEADERS = ['আইডি', 'নাম', 'মোবাইল', 'শাখা', 'মান', 'সদস্য হওয়ার তারিখ', 'পেশা', 'ঠিকানা', 'অঞ্চলের নাম', 'তৈরির সময়'];
-const MAAN_OPTIONS = ['রুকন', 'অগ্রসর কর্মী', 'কর্মী', 'সহযোগী সদস্য'];
+const MAAN_OPTIONS = ['রুকন', 'অগ্রসর কর্মী', 'কর্মী', 'সহযোগী সদস্য', 'সুধী'];
 
 const DRIVE_FOLDER_NAME = 'Jamaat_System_Uploads';
 
@@ -251,7 +252,7 @@ function getDashboardStats() {
     const ss = getSpreadsheet_();
     const sheet = ss.getSheetByName(SHEET_NAMES.JONOSHOKTI);
 
-    let totalRukon = 0, totalAgroshorKormi = 0, totalKormi = 0, totalSohojogi = 0;
+    let totalRukon = 0, totalAgroshorKormi = 0, totalKormi = 0, totalSohojogi = 0, totalSudhi = 0;
 
     if (sheet && sheet.getLastRow() > 1) {
       const maanCol = sheet.getRange(2, 5, sheet.getLastRow() - 1, 1).getValues();
@@ -261,6 +262,7 @@ function getDashboardStats() {
         else if (maan === 'অগ্রসর কর্মী') totalAgroshorKormi++;
         else if (maan === 'কর্মী') totalKormi++;
         else if (maan === 'সহযোগী সদস্য') totalSohojogi++;
+        else if (maan === 'সুধী') totalSudhi++;
       });
     }
 
@@ -278,7 +280,7 @@ function getDashboardStats() {
       });
     }
     const totalBoi = countDataRows_(SHEET_NAMES.BOI);
-    const totalJonoshokti = totalRukon + totalAgroshorKormi + totalKormi + totalSohojogi;
+    const totalJonoshokti = totalRukon + totalAgroshorKormi + totalKormi + totalSohojogi + totalSudhi;
 
     return {
       success: true,
@@ -288,6 +290,7 @@ function getDashboardStats() {
         totalAgroshorKormi: totalAgroshorKormi,
         totalKormi: totalKormi,
         totalSohojogi: totalSohojogi,
+        totalSudhi: totalSudhi,
         totalWardShakha: totalWardShakha,
         totalUnionShakha: totalUnionShakha,
         totalZoneShakha: totalZoneShakha,
@@ -968,6 +971,7 @@ function saveUpashakhaUnit(upashakhaId, unit) {
         id: unit.id || ('T' + new Date().getTime()),
         name: String(unit.name).trim(),
         area: String(unit.area || '').trim(),
+        date: String(unit.date || '').trim(),
         presidentId: unit.presidentId || '', presidentName: unit.presidentName || '', presidentMobile: unit.presidentMobile || '',
         secretaryId: unit.secretaryId || '', secretaryName: unit.secretaryName || '', secretaryMobile: unit.secretaryMobile || ''
       };
@@ -3352,4 +3356,173 @@ function applyStockDelta_(items, sign, updatePriceOnPositive) {
     const priceToSet = (sign > 0 && updatePriceOnPositive) ? (parseFloat(item.unitPrice) || 0) : null;
     adjustPrakashonaStock_(item.bookName, sign * qty, priceToSet);
   });
+}
+
+
+// ================== শাখা সেটাপ: পরিকল্পনা ==================
+const PORIKOLPONA_HEADERS = ['আইডি', 'সাল', 'তারিখ', 'ডাটা (JSON)', 'তৈরির সময়', 'হালনাগাদের সময়'];
+
+/** যেকোনো তারিখ-মান (Date / "dd/MM/yyyy" / বাংলা অঙ্ক) থেকে সাল বের করা */
+function yearOfDate_(v) {
+  if (!v) return 0;
+  if (Object.prototype.toString.call(v) === '[object Date]') return v.getFullYear();
+  const s = String(v).replace(/[০-৯]/g, function (d) { return '০১২৩৪৫৬৭৮৯'.indexOf(d); });
+  const m = s.match(/(\d{4})/);
+  return m ? parseInt(m[1], 10) : 0;
+}
+
+function getPorikolponaList() {
+  try {
+    const sheet = getOrCreateSheet_(SHEET_NAMES.PORIKOLPONA, PORIKOLPONA_HEADERS);
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return { success: true, data: [] };
+    const rows = sheet.getRange(2, 1, lastRow - 1, PORIKOLPONA_HEADERS.length).getValues();
+    const data = rows.filter(function (r) { return r[0]; }).map(function (r) {
+      let d = {};
+      try { d = JSON.parse(r[3] || '{}'); } catch (e) { d = {}; }
+      return { id: r[0], year: parseInt(r[1], 10) || r[1], date: formatDateValue_(r[2]), data: d };
+    }).sort(function (a, b) { return (parseInt(b.year, 10) || 0) - (parseInt(a.year, 10) || 0); });
+    return { success: true, data: data };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+}
+
+function savePorikolpona(fd) {
+  try {
+    const year = parseInt(fd.year, 10);
+    if (!year || year < 1990 || year > 2200) return { success: false, error: 'সঠিক সাল দিন' };
+    if (!fd.date) return { success: false, error: 'পরিকল্পনা গ্রহণের তারিখ দিন' };
+    const sheet = getOrCreateSheet_(SHEET_NAMES.PORIKOLPONA, PORIKOLPONA_HEADERS);
+    const lastRow = sheet.getLastRow();
+    const rows = lastRow >= 2 ? sheet.getRange(2, 1, lastRow - 1, 2).getValues() : [];
+    // একই সালের একাধিক পরিকল্পনা নয় (ড্যাশবোর্ডে সালভিত্তিক টার্গেট ধরা হয়)
+    for (let i = 0; i < rows.length; i++) {
+      if (rows[i][0] && parseInt(rows[i][1], 10) === year && String(rows[i][0]) !== String(fd.id || '')) {
+        return { success: false, error: year + ' সালের পরিকল্পনা আগে থেকেই আছে — এডিট করুন' };
+      }
+    }
+    const json = JSON.stringify(fd.data || {});
+    if (fd.id) {
+      for (let i = 0; i < rows.length; i++) {
+        if (String(rows[i][0]) === String(fd.id)) {
+          const rng = sheet.getRange(i + 2, 2, 1, 3);
+          rng.setNumberFormat('@');
+          rng.setValues([[year, fd.date, json]]);
+          sheet.getRange(i + 2, 6).setValue(new Date());
+          SpreadsheetApp.flush();
+          return { success: true, message: 'পরিকল্পনা আপডেট করা হয়েছে', id: fd.id };
+        }
+      }
+      return { success: false, error: 'পরিকল্পনা খুঁজে পাওয়া যায়নি' };
+    }
+    const newId = 'PL' + new Date().getTime() + Math.floor(Math.random() * 1000);
+    const row = sheet.getLastRow() + 1;
+    sheet.getRange(row, 2, 1, 3).setNumberFormat('@');
+    sheet.getRange(row, 1, 1, PORIKOLPONA_HEADERS.length).setValues([[newId, year, fd.date, json, new Date(), new Date()]]);
+    SpreadsheetApp.flush();
+    return { success: true, message: 'পরিকল্পনা সংরক্ষণ করা হয়েছে', id: newId };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+}
+
+function deletePorikolpona(id) {
+  try {
+    const sheet = getOrCreateSheet_(SHEET_NAMES.PORIKOLPONA, PORIKOLPONA_HEADERS);
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return { success: false, error: 'কোনো তথ্য নেই' };
+    const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    for (let i = 0; i < ids.length; i++) {
+      if (String(ids[i][0]) === String(id)) {
+        sheet.deleteRow(i + 2);
+        SpreadsheetApp.flush();
+        return { success: true, message: 'পরিকল্পনা মুছে ফেলা হয়েছে' };
+      }
+    }
+    return { success: false, error: 'পরিকল্পনা খুঁজে পাওয়া যায়নি' };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+}
+
+/**
+ * ড্যাশবোর্ডের জন্য: নির্ধারিত সালের টার্গেট (পরিকল্পনা) ও বাস্তবায়ন।
+ * year না দিলে চলতি সালের পরিকল্পনা, না থাকলে সর্বশেষ সালের পরিকল্পনা।
+ * বাস্তবায়ন (পরিকল্পনা সালের সব বৃদ্ধি ধরা হয়):
+ *  - রুকন/কর্মী/সহযোগী/সুধী বৃদ্ধি = ওই সালে সদস্য হওয়া জনশক্তি (কর্মী = কর্মী + অগ্রসর কর্মী)
+ *  - ইউনিট বৃদ্ধি = সাব উপশাখার (ইউনিট) তারিখ ওই সালে যেগুলোর
+ *  - বায়তুলমাল = (ওই সালে যোগ হওয়া নতুন সদস্যদের ওই সালের ধার্য্য) + (আগের সদস্যদের ধার্য্য বৃদ্ধি:
+ *    ওই সালের ধার্য্য − আগের সালের ধার্য্য, শুধু বাড়লে), মান অনুযায়ী। সদস্যের ধার্য্য = ধার্য্য ফরমের সব খাতের পরিমাণের যোগফল
+ */
+function getPorikolponaOverview(year) {
+  try {
+    const listRes = getPorikolponaList();
+    if (!listRes.success) return listRes;
+    const plans = listRes.data;
+    if (!plans.length) return { success: true, data: { years: [] } };
+    const years = plans.map(function (p) { return parseInt(p.year, 10); });
+    let y = parseInt(year, 10);
+    if (!y || years.indexOf(y) === -1) {
+      const cur = new Date().getFullYear();
+      y = years.indexOf(cur) !== -1 ? cur : years[0];
+    }
+    const plan = plans.filter(function (p) { return parseInt(p.year, 10) === y; })[0];
+
+    const groupOf = function (maan) {
+      if (maan === 'রুকন') return 'rukon';
+      if (maan === 'কর্মী' || maan === 'অগ্রসর কর্মী') return 'kormi';
+      if (maan === 'সহযোগী সদস্য') return 'sohayogi';
+      if (maan === 'সুধী') return 'sudhi';
+      return '';
+    };
+    const manpower = { rukon: 0, kormi: 0, sohayogi: 0, sudhi: 0, unit: 0 };
+    const baitulmal = { rukon: 0, kormi: 0, sohayogi: 0, sudhi: 0 };
+
+    const ss = getSpreadsheet_();
+    // সদস্য অনুযায়ী বছরভিত্তিক ধার্য্য-যোগফল
+    const dSheet = ss.getSheetByName(SHEET_NAMES.DHAJJO);
+    const dhajjoTotal = {};   // memberId -> { year: total }
+    if (dSheet && dSheet.getLastRow() > 1) {
+      dSheet.getRange(2, 1, dSheet.getLastRow() - 1, DHAJJO_HEADERS.length).getValues().forEach(function (r) {
+        if (!r[0]) return;
+        let items = [];
+        try { items = JSON.parse(r[5] || '[]'); } catch (e) { items = []; }
+        let sum = 0;
+        items.forEach(function (it) { sum += parseFloat(it.amount) || 0; });
+        const mid = String(r[1]);
+        if (!dhajjoTotal[mid]) dhajjoTotal[mid] = {};
+        dhajjoTotal[mid][parseInt(r[4], 10)] = (dhajjoTotal[mid][parseInt(r[4], 10)] || 0) + sum;
+      });
+    }
+
+    const mSheet = ss.getSheetByName(SHEET_NAMES.JONOSHOKTI);
+    if (mSheet && mSheet.getLastRow() > 1) {
+      mSheet.getRange(2, 1, mSheet.getLastRow() - 1, 6).getValues().forEach(function (r) {
+        if (!r[0]) return;
+        const k = groupOf(r[4]);
+        if (!k) return;
+        const jy = yearOfDate_(r[5]);
+        const dm = dhajjoTotal[String(r[0])] || {};
+        if (jy === y) {
+          manpower[k]++;
+          baitulmal[k] += (dm[y] || 0);                       // নতুন সদস্যের ধার্য্য
+        } else if (!jy || jy < y) {
+          const inc = (dm[y] || 0) - (dm[y - 1] || 0);         // বিদ্যমান সদস্যের ধার্য্য বৃদ্ধি
+          if (inc > 0) baitulmal[k] += inc;
+        }
+      });
+    }
+    const uSheet = ss.getSheetByName(SHEET_NAMES.UPASHAKHA);
+    if (uSheet && uSheet.getLastRow() > 1) {
+      uSheet.getRange(2, 4, uSheet.getLastRow() - 1, 1).getValues().forEach(function (r) {
+        let d = {};
+        try { d = JSON.parse(r[0] || '{}'); } catch (e) { d = {}; }
+        (d.units || []).forEach(function (u) { if (yearOfDate_(u.date) === y) manpower.unit++; });
+      });
+    }
+    return { success: true, data: { years: years, year: y, plan: plan, actual: { manpower: manpower, baitulmal: baitulmal } } };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
 }
