@@ -5105,7 +5105,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const v = data[k] || '';
         if (t === 'm') {
           if (mode !== 'form') return '<span class="rv rpd">' + (escapeHtml(v) || '&nbsp;') + '</span>';
-          const opts = RP_MONTHS_.concat(Object.keys(RP_RANGES_));
+          const opts = RP_MONTHS_.slice();
           if (v && opts.indexOf(v) === -1) opts.push(v);
           return '<select class="rpd" id="rp-month" data-k="' + k + '"><option value="">নির্বাচন করুন</option>' +
             opts.map(function (o) { return '<option value="' + escapeHtml(o) + '"' + (o === v ? ' selected' : '') + '>' + escapeHtml(o) + '</option>'; }).join('') + '</select>';
@@ -5142,6 +5142,10 @@ document.addEventListener('DOMContentLoaded', function () {
       '\n.rp-wrap{background:#dfe3e6;padding:12px;border-radius:8px;overflow-x:auto}' +
       '\n.rp-sheet{background:#fff;margin:0 auto 14px;box-shadow:0 1px 8px rgba(0,0,0,.3);padding:12.7mm;width:210mm;box-sizing:border-box;min-height:297mm}' +
       '\n.rp-page input:hover,.rp-page textarea:hover{background:#fffbe0}.rp-page input:focus,.rp-page textarea:focus{background:#fff6b0}' +
+      '\n#rpPreview{position:fixed;top:0;left:0;right:0;bottom:0;z-index:9999;background:#525659;display:flex;flex-direction:column}' +
+      '\n.rpv-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 14px;background:#323639;color:#fff;flex-wrap:wrap}' +
+      '\n.rpv-body{flex:1;overflow:auto;padding:14px}' +
+      '\n.rp-prev .rp-page{height:271mm;min-height:0;overflow:hidden}.rp-prev .rp-sheet{min-height:0}' +
       '\n.rp-savebar{position:sticky;bottom:0;background:#fff;border-top:1px solid #ddd;padding:10px 0;margin-top:10px;display:flex;gap:10px;z-index:5}';
     document.head.appendChild(st);
   }
@@ -5150,12 +5154,11 @@ document.addEventListener('DOMContentLoaded', function () {
     const data = {};
     const root = document.getElementById('rpSheets');
     root.querySelectorAll('[data-k]').forEach(function (el) { if (el.value !== '') data[el.getAttribute('data-k')] = el.value; });
-    data['h.type'] = document.getElementById('rp-type').value;
+    data['h.type'] = 'মাসিক';
     return data;
   }
 
   function rpShowForm_(data) {
-    document.getElementById('rp-type').value = data['h.type'] || 'মাসিক';
     rpAutoCalcData_(data);
     document.getElementById('rpSheets').innerHTML = rpRenderPages_('form', data);
   }
@@ -5197,16 +5200,18 @@ document.addEventListener('DOMContentLoaded', function () {
 
   function rpRenderList_() {
     const box = document.getElementById('rpList');
-    if (!_rpList.length) { box.innerHTML = '<div class="no-result">কোনো রিপোর্ট নেই</div>'; return; }
-    let html = '<table class="dhajjo-table"><thead><tr><th>ক্রম</th><th>ধরণ</th><th>মাস</th><th>সন</th><th>পৌরসভা/ইউনিয়নের নাম</th><th>অ্যাকশন</th></tr></thead><tbody>';
-    _rpList.forEach(function (r, i) {
-      html += '<tr><td>' + toBnNumber(i + 1) + '</td><td>' + escapeHtml(r.type || '—') + '</td><td>' + escapeHtml(r.month || '—') + '</td><td>' + escapeHtml(toBnNumber(r.year || '') || '—') + '</td><td>' + escapeHtml(r.name || '—') + '</td>' +
+    rpPopulateFilters_();
+    const rows = rpFilteredList_();
+    if (!rows.length) { box.innerHTML = '<div class="no-result">কোনো রিপোর্ট নেই</div>'; return; }
+    let html = '<table class="dhajjo-table"><thead><tr><th>ক্রম</th><th>শাখার নাম</th><th>মাস</th><th>বছর</th><th>অ্যাকশন</th></tr></thead><tbody>';
+    rows.forEach(function (r, i) {
+      html += '<tr><td>' + toBnNumber(i + 1) + '</td><td>' + escapeHtml(r.name || '—') + '</td><td>' + escapeHtml(r.month || '—') + '</td><td>' + escapeHtml(toBnNumber(r.year || '') || '—') + '</td>' +
         '<td><button type="button" class="icon-btn" data-act="edit" data-idx="' + i + '" title="এডিট" aria-label="এডিট">✏️</button> ' +
-        '<button type="button" class="icon-btn" data-act="print" data-idx="' + i + '" title="প্রিন্ট" aria-label="প্রিন্ট">🖨️</button> ' +
+        '<button type="button" class="icon-btn" data-act="print" data-idx="' + i + '" title="প্রিভিউ ও প্রিন্ট" aria-label="প্রিন্ট">🖨️</button> ' +
         '<button type="button" class="icon-btn" data-act="delete" data-idx="' + i + '" title="ডিলেট" aria-label="ডিলেট">🗑️</button></td></tr>';
     });
     box.innerHTML = html + '</tbody></table>';
-    bindRowActions_(box, _rpList, { edit: rpEdit_, print: rpPrintRec_, delete: rpDelete_ });
+    bindRowActions_(box, rows, { edit: rpEdit_, print: rpPrintRec_, delete: rpDelete_ });
   }
 
   function rpFetch_(rec, cb) {
@@ -5259,9 +5264,7 @@ document.addEventListener('DOMContentLoaded', function () {
       .saveUnionReport(payload);
   }
 
-  // ---------- মাস/রেঞ্জ নির্বাচনে মাসিক রিপোর্টের যোগফল ----------
-  let _rpPrevMonth = '';
-
+  // ---------- যোগফল ও প্রিভিউ ----------
   function rpSumSkip_(k) {
     return k.indexOf('h.') === 0 || /\.[LR]$/.test(k) || k === 'p7.note' || k === 'p7.cmt' || k === 'p7.nisab';
   }
@@ -5271,15 +5274,8 @@ document.addEventListener('DOMContentLoaded', function () {
     return /^-?\d+(\.\d+)?$/.test(s) ? parseFloat(s) : null;
   }
 
-  function rpFormHasNumbers_() {
-    let any = false;
-    document.querySelectorAll('#rpSheets [data-k]').forEach(function (el) {
-      if (!any && !rpSumSkip_(el.getAttribute('data-k').split('#')[0]) && String(el.value).trim() !== '') any = true;
-    });
-    return any;
-  }
-
-  function rpApplySums_(list) {
+  // একাধিক মাসের ডাটা ঘর ধরে ধরে যোগ করে একটি ডাটা অবজেক্ট বানায়
+  function rpSumData_(list) {
     const sums = {};
     list.forEach(function (item) {
       Object.keys(item.data || {}).forEach(function (key) {
@@ -5288,50 +5284,109 @@ document.addEventListener('DOMContentLoaded', function () {
         if (n !== null) sums[key] = (sums[key] || 0) + n;
       });
     });
-    document.querySelectorAll('#rpSheets [data-k]').forEach(function (el) {
-      const key = el.getAttribute('data-k');
-      if (rpSumSkip_(key.split('#')[0])) return;
-      if (sums[key] === undefined) { el.value = ''; return; }
-      const r = Math.round(sums[key] * 100) / 100;
-      el.value = toBnNumber(String(r));
-    });
-    rpRecalcDom_();
+    const out = {};
+    Object.keys(sums).forEach(function (k) { out[k] = toBnNumber(String(Math.round(sums[k] * 100) / 100)); });
+    return out;
   }
 
-  function rpOnMonthChange_(sel) {
-    const month = sel.value;
+  function rpYearKey_(y) { return toEnglishDigits(String(y == null ? '' : y)).trim(); }
+
+  function rpPopulateFilters_() {
+    const fill = function (id, first, vals, keep) {
+      const sel = document.getElementById(id);
+      const cur = sel.value;
+      sel.innerHTML = '<option value="">' + first + '</option>' + vals.map(function (v) { return '<option value="' + escapeHtml(v) + '">' + escapeHtml(v) + '</option>'; }).join('');
+      if (cur && vals.indexOf(cur) !== -1) sel.value = cur;
+    };
+    const names = [], years = [];
+    _rpList.forEach(function (r) {
+      const n = String(r.name || '').trim();
+      if (n && names.indexOf(n) === -1) names.push(n);
+      const y = String(r.year || '').trim();
+      if (y && !years.some(function (x) { return rpYearKey_(x) === rpYearKey_(y); })) years.push(y);
+    });
+    years.sort(function (x, y) { return (parseInt(rpYearKey_(y), 10) || 0) - (parseInt(rpYearKey_(x), 10) || 0); });
+    fill('rpf-name', 'শাখার নাম', names);
+    fill('rpf-year', 'বছর', years);
+    const ms = document.getElementById('rpf-month');
+    if (ms.options.length < 2) fill('rpf-month', 'মাস', RP_MONTHS_.concat(Object.keys(RP_RANGES_)));
+  }
+
+  function rpMonthsOf_(month) {
     const range = RP_RANGES_[month];
-    if (!range) {
-      if (RP_MONTHS_.indexOf(month) !== -1) document.getElementById('rp-type').value = 'মাসিক';
-      _rpPrevMonth = month;
-      return;
-    }
-    const yearEl = document.querySelector('#rpSheets [data-k="h.year"]');
-    const year = yearEl ? yearEl.value.trim() : '';
-    if (!year) { showToast('যোগফলের জন্য আগে সন লিখুন', 'error'); sel.value = _rpPrevMonth; return; }
-    if (rpFormHasNumbers_() && !confirm('বর্তমানে লেখা সংখ্যাগুলো মুছে ' + month + ' এর মাসিক রিপোর্টের যোগফল বসানো হবে। চালিয়ে যাবেন?')) {
-      sel.value = _rpPrevMonth;
-      return;
-    }
-    const months = RP_MONTHS_.slice(range.from, range.to + 1);
-    document.getElementById('rp-type').value = range.type;
-    sel.disabled = true;
+    return range ? RP_MONTHS_.slice(range.from, range.to + 1) : (month ? [month] : []);
+  }
+
+  // তালিকার ফিল্টার: শাখার নাম, মাস (বা রেঞ্জ), বছর
+  function rpFilteredList_() {
+    const name = document.getElementById('rpf-name').value;
+    const month = document.getElementById('rpf-month').value;
+    const year = rpYearKey_(document.getElementById('rpf-year').value);
+    const ms = rpMonthsOf_(month);
+    return _rpList.filter(function (r) {
+      if (name && String(r.name || '').trim() !== name) return false;
+      if (year && rpYearKey_(r.year) !== year) return false;
+      if (ms.length && ms.indexOf(String(r.month || '').trim()) === -1) return false;
+      return true;
+    });
+  }
+
+  function rpPreviewFromFilters_() {
+    const name = document.getElementById('rpf-name').value;
+    const month = document.getElementById('rpf-month').value;
+    const year = document.getElementById('rpf-year').value;
+    if (!name || !month || !year) { showToast('প্রিন্টের জন্য শাখার নাম, মাস ও বছর সিলেক্ট করুন', 'error'); return; }
+    const range = RP_RANGES_[month];
+    const months = rpMonthsOf_(month);
+    const btn = document.getElementById('rpPrintBtn');
+    btn.disabled = true;
     google.script.run
       .withSuccessHandler(function (res) {
-        sel.disabled = false;
-        _rpPrevMonth = month;
+        btn.disabled = false;
         if (!res || !res.success) { showToast('সমস্যা হয়েছে: ' + ((res && res.error) || ''), 'error'); return; }
-        rpApplySums_(res.data || []);
-        const got = (res.data || []).map(function (x) { return x.month; });
-        if (!got.length) showToast('এই সময়ের কোনো মাসিক রিপোর্ট পাওয়া যায়নি', 'error');
-        else showToast(toBnNumber(got.length) + 'টি মাসিক রিপোর্টের যোগফল বসানো হয়েছে (' + got.join(', ') + ')', 'success');
+        const list = res.data || [];
+        if (!list.length) { showToast('এই শাখা, মাস ও বছরের কোনো রিপোর্ট পাওয়া যায়নি', 'error'); return; }
+        let data;
+        if (!range) {
+          data = Object.assign({}, list[0].data);
+        } else {
+          data = rpSumData_(list);
+          const last = list[list.length - 1].data || {};
+          ['h.upazila', 'h.amir'].forEach(function (k) { if (last[k]) data[k] = last[k]; });
+          if (list.length < months.length) showToast(toBnNumber(months.length) + ' মাসের মধ্যে ' + toBnNumber(list.length) + 'টি মাসের রিপোর্ট পাওয়া গেছে: ' + list.map(function (x) { return x.month; }).join(', '), 'success');
+        }
+        data['h.month'] = month;
+        data['h.year'] = year;
+        data['h.union'] = name;
+        data['h.type'] = range ? range.type : 'মাসিক';
+        rpShowPreview_(data);
       })
-      .withFailureHandler(function (err) { sel.disabled = false; showToast('সমস্যা হয়েছে: ' + err.message, 'error'); })
-      .getUnionReportsForSum(year, months);
+      .withFailureHandler(function (err) { btn.disabled = false; showToast('সমস্যা হয়েছে: ' + err.message, 'error'); })
+      .getUnionReportsForSum(year, months, name);
+  }
+
+  // পিডিএফের মতো প্রিভিউ — এখান থেকে প্রিন্ট করা যাবে
+  function rpShowPreview_(data) {
+    rpAutoCalcData_(data);
+    const old = document.getElementById('rpPreview');
+    if (old) old.remove();
+    const ov = document.createElement('div');
+    ov.id = 'rpPreview';
+    ov.innerHTML = '<div class="rpv-bar"><b>রিপোর্ট প্রিভিউ — ' + escapeHtml(data['h.month'] || '') + ' ' + escapeHtml(data['h.year'] || '') + '</b>' +
+      '<span><button type="button" class="btn btn-primary btn-sm" id="rpvPrint">🖨️ প্রিন্ট</button> <button type="button" class="btn btn-secondary btn-sm" id="rpvClose">✖ বন্ধ</button></span></div>' +
+      '<div class="rpv-body rp-prev">' + rpRenderPages_('print', data) + '</div>';
+    document.body.appendChild(ov);
+    const close = function () { ov.remove(); document.removeEventListener('keydown', onKey); };
+    const onKey = function (e) { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey);
+    ov.querySelector('#rpvClose').addEventListener('click', close);
+    ov.querySelector('#rpvPrint').addEventListener('click', function () { rpPrint_(data); });
+    rpFit_(ov);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { rpFit_(ov); });
   }
 
   // ---------- প্রিন্ট: A4 পোর্ট্রেট, চারপাশে ০.৫ ইঞ্চি মার্জিন, প্রতি পৃষ্ঠার ডাটা নিজ পৃষ্ঠাতেই ----------
-  function rpPrintRec_(rec) { rpFetch_(rec, rpPrint_); }
+  function rpPrintRec_(rec) { rpFetch_(rec, function (data) { data['h.type'] = data['h.type'] || 'মাসিক'; rpShowPreview_(data); }); }
 
   function rpFit_(doc) {
     const MM = 96 / 25.4;
@@ -5378,14 +5433,11 @@ document.addEventListener('DOMContentLoaded', function () {
       rpReset_();
       setFormCardOpen_('rpFormCard', 'rpFormToggleBtn', false, false);
     });
-    document.getElementById('rp-type').addEventListener('change', function () {
-      // শিরোনামে নির্বাচিত ধরণ রেখাঙ্কিত দেখানো
-      const d = rpCollect_();
-      rpShowForm_(d);
+    ['rpf-name', 'rpf-month', 'rpf-year'].forEach(function (id) {
+      document.getElementById(id).addEventListener('change', rpRenderList_);
     });
-    document.getElementById('rpSheets').addEventListener('change', function (e) {
-      if (e.target && e.target.id === 'rp-month') rpOnMonthChange_(e.target);
-    });
+    document.getElementById('rpPrintBtn').addEventListener('click', rpPreviewFromFilters_);
+    rpPopulateFilters_();
     document.getElementById('rpSheets').addEventListener('input', function (e) {
       const k = e.target && e.target.getAttribute && e.target.getAttribute('data-k');
       if (k && k.charAt(0) === 'p' && k.indexOf('p1') === 0) rpRecalcDom_();

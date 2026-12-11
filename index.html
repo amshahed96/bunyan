@@ -1698,16 +1698,6 @@
         </div>
 
         <div class="card" id="rpFormCard" style="display:none; margin-bottom:20px;">
-          <div class="form-group" style="max-width:260px;">
-            <label>রিপোর্টের ধরণ</label>
-            <select id="rp-type">
-              <option value="মাসিক">মাসিক</option>
-              <option value="ত্রৈমাসিক">ত্রৈমাসিক</option>
-              <option value="ষান্মাসিক">ষান্মাসিক</option>
-              <option value="নয় মাসিক">নয় মাসিক</option>
-              <option value="বার্ষিক">বার্ষিক</option>
-            </select>
-          </div>
           <div class="rp-wrap"><div id="rpSheets"></div></div>
           <div class="rp-savebar">
             <button type="button" class="btn btn-primary" id="rpSaveBtn">💾 সংরক্ষণ</button>
@@ -1716,8 +1706,14 @@
         </div>
 
         <div class="card list-card" id="rpListCard" style="margin-top:0;">
-          <div class="list-head">
+          <div class="list-head" style="flex-wrap:wrap; gap:10px;">
             <h3 class="sub-title" style="margin:0;">রিপোর্টের তালিকা</h3>
+            <div class="rp-filter" style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+              <select id="rpf-name" aria-label="শাখার নাম" style="width:auto; min-width:150px; max-width:240px;"><option value="">শাখার নাম</option></select>
+              <select id="rpf-month" aria-label="মাস" style="width:auto; min-width:150px;"><option value="">মাস</option></select>
+              <select id="rpf-year" aria-label="বছর" style="width:auto; min-width:90px;"><option value="">বছর</option></select>
+              <button type="button" class="btn btn-outline btn-sm" id="rpPrintBtn">🖨️ প্রিন্ট</button>
+            </div>
           </div>
           <div id="rpList" class="list-scroll compact"><div class="no-result">লোড হচ্ছে...</div></div>
         </div>
