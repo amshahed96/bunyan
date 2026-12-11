@@ -4684,7 +4684,46 @@ document.addEventListener('DOMContentLoaded', function () {
   // {l:কী} ফাঁকা লেবেল ঘর, {t:কী} বড় লেখার ঘর। একই স্পেক থেকে ফরম ও প্রিন্ট দুটোই তৈরি হয়।
   const RP_TYPES_ = ['মাসিক', 'ত্রৈমাসিক', 'ষান্মাসিক', 'নয় মাসিক', 'বার্ষিক'];
   const RP_TA_ROWS_ = { 'p7.note': 4, 'p7.cmt': 7 };
+  const RP_MONTHS_ = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
+  // রেঞ্জ নির্বাচনে ওই মাসগুলোর মাসিক রিপোর্টের যোগফল বসে; রিপোর্টের ধরণও নিজে ঠিক হয়
+  const RP_RANGES_ = {
+    'জানুয়ারি - মার্চ': { type: 'ত্রৈমাসিক', from: 0, to: 2 },
+    'জানুয়ারি - জুন': { type: 'ষান্মাসিক', from: 0, to: 5 },
+    'জুলাই - সেপ্টেম্বর': { type: 'ত্রৈমাসিক', from: 6, to: 8 },
+    'জানুয়ারি - সেপ্টেম্বর': { type: 'নয় মাসিক', from: 0, to: 8 },
+    'জানুয়ারি - ডিসেম্বর': { type: 'বার্ষিক', from: 0, to: 11 }
+  };
   let _rpPagesCache = null;
+
+  // অটো হিসাব: [মোট-ঘর, [যোগ হবে যে ঘরগুলো]]
+  //  ১/২/৩ নং টেবিলের "মোট" = পুরুষ + মহিলা;  "সর্বমোট দাওয়াত প্রদান সংখ্যা" = ১-৪ নং টেবিলের
+  //  "কতজনের নিকট দাওয়াত পৌঁছানো হয়েছে" এর মোট
+  const RP_AUTO_ = (function () {
+    const arr = [];
+    for (let r = 0; r < 4; r++) arr.push(['p1a.' + r + '.0', ['p1a.' + r + '.1', 'p1a.' + r + '.2']]);
+    for (let r = 0; r < 2; r++) arr.push(['p1c.' + r + '.0', ['p1c.' + r + '.1', 'p1c.' + r + '.2']]);
+    for (let r = 0; r < 2; r++) arr.push(['p1d.' + r + '.0', ['p1d.' + r + '.1', 'p1d.' + r + '.2']]);
+    const parts = ['p1a.2.0', 'p1c.0.0', 'p1d.0.0'];
+    [0, 2, 3].forEach(function (r) { parts.push('p1e.' + r + '.2#0', 'p1e.' + r + '.2#1'); });
+    parts.push('p1e.1.2', 'p1e.4.2');
+    arr.push(['h.dawat', parts]);
+    return arr;
+  })();
+  const RP_AUTO_KEYS_ = (function () { const o = {}; RP_AUTO_.forEach(function (x) { o[x[0]] = 1; }); return o; })();
+
+  // data অবজেক্টে অটো ঘরগুলোর মান বসিয়ে দেয় (ফরম, প্রিন্ট ও সংরক্ষিত পুরনো ডাটা — সবখানে একই হিসাব)
+  function rpAutoCalcData_(data) {
+    RP_AUTO_.forEach(function (x) {
+      let any = false, sum = 0;
+      x[1].forEach(function (k) {
+        const n = rpNum_(data[k]);
+        if (n !== null) { any = true; sum += n; }
+      });
+      if (any) data[x[0]] = toBnNumber(String(Math.round(sum * 100) / 100));
+      else delete data[x[0]];
+    });
+    return data;
+  }
 
   function rpRep_(n, v) { const a = []; for (let k = 0; k < n; k++) a.push(v); return a; }
   function rpR_(l, c, f, n) { return { l: l, c: c, f: f || '', n: n }; }
@@ -4737,7 +4776,7 @@ document.addEventListener('DOMContentLoaded', function () {
       '<div class="rp-title">পৌরসভা*/ইউনিয়ন সংগঠনের</div>' +
       '<div class="rp-sub">{type}</div>' +
       '<div class="rp-star">(*যে সকল পৌরসভা সাংগঠনিক থানার মানে উন্নীত)</div></div>';
-    p += '<div class="rp-line two"><span><b>মাস:</b> {d:h.month}</span><span><b>সন:</b> {d:h.year}</span></div>';
+    p += '<div class="rp-line two"><span><b>মাস:</b> {m:h.month}</span><span><b>সন:</b> {d:h.year}</span></div>';
     p += '<div class="rp-line two"><span class="w55"><b>পৌরসভা/ইউনিয়নের নাম :</b> {d:h.union}</span><span class="w45"><b>উপজেলা/থানা :</b> {d:h.upazila}</span></div>';
     p += '<div class="rp-line"><b>আমীর/সভাপতির নাম:</b> {d:h.amir}</div>';
     p += '<div class="rp-dbl"></div>';
@@ -5035,8 +5074,9 @@ document.addEventListener('DOMContentLoaded', function () {
     ".rp-endline{border-top:1.4px solid #000;margin-top:1.5mm}",
     ".rp-page input,.rp-page textarea{font:inherit;color:#000;border:0;background:transparent;width:100%;box-sizing:border-box;text-align:center;padding:0;margin:0;outline:none;min-width:0}",
     ".rp-page .rps{display:flex;align-items:center;justify-content:center;gap:1px}.rp-page .rps i{font-style:normal}.rp-page .rps input{flex:1 1 0;width:0}",
-    ".rp-page .rpd{border-bottom:1px dotted #000;flex:1;text-align:left;min-width:12mm}.rp-page .rpd.rv{display:inline-block;min-height:1.2em;border-bottom:1px dotted #000}",
+    ".rp-page .rpauto{background:#eef6f1;font-weight:700}.rp-page .rpd{border-bottom:1px dotted #000;flex:1;text-align:left;min-width:12mm}.rp-page .rpd.rv{display:inline-block;min-height:1.2em;border-bottom:1px dotted #000}",
     ".rp-page td.l input{text-align:left}",
+    ".rp-page select.rpd{flex:1;min-width:30mm;max-width:62mm;font:inherit;border:0;border-bottom:1px dotted #000;background:transparent;text-align:left;padding:0;outline:none;-webkit-appearance:none;appearance:none}",
     ".rp-page textarea{display:block;text-align:left;border:0;resize:none;line-height:1.5;font-size:10pt}",
     ".rp-page .rv{display:inline-block;min-width:1em;white-space:pre-wrap}.rp-page td .rv{display:block;min-height:1.1em}.rp-page .rps .rv{display:inline-block;flex:1;text-align:center;min-height:1.1em}",
     ".rp-page .rta{display:block;white-space:pre-wrap;font-size:10pt;line-height:1.5;text-align:left}"
@@ -5050,7 +5090,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   function rpFill_(html, mode, data) {
     return html.replace(/\{type\}/g, rpTypeHtml_(data['h.type'] || ''))
-      .replace(/\{(i|d|t|l|s\d):([\w.\-]+)\}/g, function (m, t, k) {
+      .replace(/\{(i|d|t|l|m|s\d):([\w.\-]+)\}/g, function (m, t, k) {
         if (/^s\d$/.test(t)) {
           const n = parseInt(t.slice(1), 10);
           const parts = [];
@@ -5063,14 +5103,21 @@ document.addEventListener('DOMContentLoaded', function () {
           return '<span class="rps">' + parts.join('<i>/</i>') + '</span>';
         }
         const v = data[k] || '';
+        if (t === 'm') {
+          if (mode !== 'form') return '<span class="rv rpd">' + (escapeHtml(v) || '&nbsp;') + '</span>';
+          const opts = RP_MONTHS_.concat(Object.keys(RP_RANGES_));
+          if (v && opts.indexOf(v) === -1) opts.push(v);
+          return '<select class="rpd" id="rp-month" data-k="' + k + '"><option value="">নির্বাচন করুন</option>' +
+            opts.map(function (o) { return '<option value="' + escapeHtml(o) + '"' + (o === v ? ' selected' : '') + '>' + escapeHtml(o) + '</option>'; }).join('') + '</select>';
+        }
         if (t === 't') {
           return mode === 'form'
             ? '<textarea data-k="' + k + '" style="height:' + RP_TA_H_[k] + '">' + escapeHtml(v) + '</textarea>'
             : '<div class="rta" style="height:' + RP_TA_H_[k] + '">' + escapeHtml(v) + '</div>';
         }
-        const cls = t === 'd' ? 'rpd' : '';
+        const cls = (t === 'd' ? 'rpd' : '') + (RP_AUTO_KEYS_[k] ? ' rpauto' : '');
         return mode === 'form'
-          ? '<input type="text" class="' + cls + '" data-k="' + k + '" value="' + escapeHtml(v) + '">'
+          ? '<input type="text" class="' + cls + '" data-k="' + k + '" value="' + escapeHtml(v) + '"' + (RP_AUTO_KEYS_[k] ? ' readonly tabindex="-1" title="অটো হিসাব"' : '') + '>'
           : '<span class="rv ' + cls + '">' + (escapeHtml(v) || '&nbsp;') + '</span>';
       });
   }
@@ -5109,7 +5156,18 @@ document.addEventListener('DOMContentLoaded', function () {
 
   function rpShowForm_(data) {
     document.getElementById('rp-type').value = data['h.type'] || 'মাসিক';
+    rpAutoCalcData_(data);
     document.getElementById('rpSheets').innerHTML = rpRenderPages_('form', data);
+  }
+
+  // কোনো সংখ্যা বদলালে অটো ঘরগুলো সঙ্গে সঙ্গে হালনাগাদ
+  function rpRecalcDom_() {
+    const data = rpCollect_();
+    rpAutoCalcData_(data);
+    document.querySelectorAll('#rpSheets [data-k]').forEach(function (el) {
+      const k = el.getAttribute('data-k');
+      if (RP_AUTO_KEYS_[k]) el.value = data[k] || '';
+    });
   }
 
   function rpNewData_() {
@@ -5201,6 +5259,77 @@ document.addEventListener('DOMContentLoaded', function () {
       .saveUnionReport(payload);
   }
 
+  // ---------- মাস/রেঞ্জ নির্বাচনে মাসিক রিপোর্টের যোগফল ----------
+  let _rpPrevMonth = '';
+
+  function rpSumSkip_(k) {
+    return k.indexOf('h.') === 0 || /\.[LR]$/.test(k) || k === 'p7.note' || k === 'p7.cmt' || k === 'p7.nisab';
+  }
+
+  function rpNum_(v) {
+    const s = toEnglishDigits(String(v == null ? '' : v)).replace(/[,\s]/g, '');
+    return /^-?\d+(\.\d+)?$/.test(s) ? parseFloat(s) : null;
+  }
+
+  function rpFormHasNumbers_() {
+    let any = false;
+    document.querySelectorAll('#rpSheets [data-k]').forEach(function (el) {
+      if (!any && !rpSumSkip_(el.getAttribute('data-k').split('#')[0]) && String(el.value).trim() !== '') any = true;
+    });
+    return any;
+  }
+
+  function rpApplySums_(list) {
+    const sums = {};
+    list.forEach(function (item) {
+      Object.keys(item.data || {}).forEach(function (key) {
+        if (rpSumSkip_(key.split('#')[0])) return;
+        const n = rpNum_(item.data[key]);
+        if (n !== null) sums[key] = (sums[key] || 0) + n;
+      });
+    });
+    document.querySelectorAll('#rpSheets [data-k]').forEach(function (el) {
+      const key = el.getAttribute('data-k');
+      if (rpSumSkip_(key.split('#')[0])) return;
+      if (sums[key] === undefined) { el.value = ''; return; }
+      const r = Math.round(sums[key] * 100) / 100;
+      el.value = toBnNumber(String(r));
+    });
+    rpRecalcDom_();
+  }
+
+  function rpOnMonthChange_(sel) {
+    const month = sel.value;
+    const range = RP_RANGES_[month];
+    if (!range) {
+      if (RP_MONTHS_.indexOf(month) !== -1) document.getElementById('rp-type').value = 'মাসিক';
+      _rpPrevMonth = month;
+      return;
+    }
+    const yearEl = document.querySelector('#rpSheets [data-k="h.year"]');
+    const year = yearEl ? yearEl.value.trim() : '';
+    if (!year) { showToast('যোগফলের জন্য আগে সন লিখুন', 'error'); sel.value = _rpPrevMonth; return; }
+    if (rpFormHasNumbers_() && !confirm('বর্তমানে লেখা সংখ্যাগুলো মুছে ' + month + ' এর মাসিক রিপোর্টের যোগফল বসানো হবে। চালিয়ে যাবেন?')) {
+      sel.value = _rpPrevMonth;
+      return;
+    }
+    const months = RP_MONTHS_.slice(range.from, range.to + 1);
+    document.getElementById('rp-type').value = range.type;
+    sel.disabled = true;
+    google.script.run
+      .withSuccessHandler(function (res) {
+        sel.disabled = false;
+        _rpPrevMonth = month;
+        if (!res || !res.success) { showToast('সমস্যা হয়েছে: ' + ((res && res.error) || ''), 'error'); return; }
+        rpApplySums_(res.data || []);
+        const got = (res.data || []).map(function (x) { return x.month; });
+        if (!got.length) showToast('এই সময়ের কোনো মাসিক রিপোর্ট পাওয়া যায়নি', 'error');
+        else showToast(toBnNumber(got.length) + 'টি মাসিক রিপোর্টের যোগফল বসানো হয়েছে (' + got.join(', ') + ')', 'success');
+      })
+      .withFailureHandler(function (err) { sel.disabled = false; showToast('সমস্যা হয়েছে: ' + err.message, 'error'); })
+      .getUnionReportsForSum(year, months);
+  }
+
   // ---------- প্রিন্ট: A4 পোর্ট্রেট, চারপাশে ০.৫ ইঞ্চি মার্জিন, প্রতি পৃষ্ঠার ডাটা নিজ পৃষ্ঠাতেই ----------
   function rpPrintRec_(rec) { rpFetch_(rec, rpPrint_); }
 
@@ -5216,6 +5345,7 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   function rpPrint_(data) {
+    rpAutoCalcData_(data);
     const w = window.open('', '_blank');
     if (!w) { showToast('পপ-আপ ব্লক করা আছে — ব্রাউজারের সেটিংস থেকে পপ-আপ অনুমতি দিন', 'error'); return; }
     const css = RP_CSS_ +
@@ -5252,6 +5382,13 @@ document.addEventListener('DOMContentLoaded', function () {
       // শিরোনামে নির্বাচিত ধরণ রেখাঙ্কিত দেখানো
       const d = rpCollect_();
       rpShowForm_(d);
+    });
+    document.getElementById('rpSheets').addEventListener('change', function (e) {
+      if (e.target && e.target.id === 'rp-month') rpOnMonthChange_(e.target);
+    });
+    document.getElementById('rpSheets').addEventListener('input', function (e) {
+      const k = e.target && e.target.getAttribute && e.target.getAttribute('data-k');
+      if (k && k.charAt(0) === 'p' && k.indexOf('p1') === 0) rpRecalcDom_();
     });
     rpReset_();
   }

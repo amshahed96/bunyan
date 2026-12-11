@@ -3616,3 +3616,29 @@ function deleteUnionReport(id) {
     return { success: false, error: err.message };
   }
 }
+
+
+/** রেঞ্জ রিপোর্ট (যেমন জানুয়ারি - মার্চ) এর যোগফলের জন্য: নির্ধারিত সালের ও মাসগুলোর "মাসিক" রিপোর্টের ডাটা */
+function getUnionReportsForSum(year, months) {
+  try {
+    const toEn = function (s) { return String(s || '').replace(/[০-৯]/g, function (d) { return '০১২৩৪৫৬৭৮৯'.indexOf(d); }).trim(); };
+    const sheet = getOrCreateSheet_(SHEET_NAMES.UNION_REPORT, UNION_REPORT_HEADERS);
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return { success: true, data: [] };
+    const rows = sheet.getRange(2, 1, lastRow - 1, 6).getValues();
+    const wantY = toEn(year);
+    const byMonth = {};
+    rows.forEach(function (r) {
+      if (!r[0] || String(r[1]) !== 'মাসিক' || toEn(r[3]) !== wantY) return;
+      const m = String(r[2]).trim();
+      if (months.indexOf(m) === -1) return;
+      let d = {};
+      try { d = JSON.parse(r[5] || '{}'); } catch (e) { d = {}; }
+      byMonth[m] = d;           // একই মাসের একাধিক হলে সর্বশেষটি
+    });
+    const data = months.filter(function (m) { return byMonth[m]; }).map(function (m) { return { month: m, data: byMonth[m] }; });
+    return { success: true, data: data };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+}
