@@ -238,7 +238,7 @@ document.addEventListener('DOMContentLoaded', function () {
   // মোবাইল ব্রাউজারে (বিশেষত অ্যাপস স্ক্রিপ্টের ভেতরের iframe থেকে) সরাসরি window.print()
   // কল করলে অনেক সময় প্রিভিউ ঠিক দেখালেও আসল প্রিন্ট আউটপুট ফাঁকা আসে। এড়াতে প্রিন্ট
   // কনটেন্ট আলাদা একটি নতুন উইন্ডো/ট্যাবে খুলে সেখান থেকে প্রিন্ট করা হয়।
-  // "@Am Shahed" লাইনটি পৃষ্ঠার ভেতরের লেখা না হয়ে আসল পেজ-ফুটার (@page margin box) হিসেবে
+  // "@Poweredby" লাইনটি পৃষ্ঠার ভেতরের লেখা না হয়ে আসল পেজ-ফুটার (@page margin box) হিসেবে
   // প্রতি পৃষ্ঠার নিচের মার্জিনে ডানপাশে বসবে — তাই কখনো বাড়তি পৃষ্ঠা তৈরি করবে না।
   function onePrintFooter_(html) {
     const re = /<p class="print-footer">([^<]*)<\/p>/g;
@@ -1211,6 +1211,7 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('member-maan').value = m.maan || '';
     document.getElementById('member-joinDate').value = toInputDate(m.joinDate);
     document.getElementById('member-profession').value = m.profession || '';
+    document.getElementById('member-gender').value = m.gender === 'মহিলা' ? 'মহিলা' : 'পুরুষ';
     document.getElementById('member-address').value = m.address || '';
     document.getElementById('member-zone').value = m.zone || '';
 
@@ -1260,6 +1261,7 @@ document.addEventListener('DOMContentLoaded', function () {
       maan: document.getElementById('member-maan').value,
       joinDate: formatDateForSheet(document.getElementById('member-joinDate').value),
       profession: document.getElementById('member-profession').value,
+      gender: document.getElementById('member-gender').value,
       address: document.getElementById('member-address').value,
       zone: document.getElementById('member-zone').value
     };
@@ -4709,7 +4711,14 @@ document.addEventListener('DOMContentLoaded', function () {
     arr.push(['h.dawat', parts]);
     return arr;
   })();
-  const RP_AUTO_KEYS_ = (function () { const o = {}; RP_AUTO_.forEach(function (x) { o[x[0]] = 1; }); return o; })();
+  const RP_AUTO_KEYS_ = (function () {
+    const o = {};
+    RP_AUTO_.forEach(function (x) { o[x[0]] = 1; });
+    ['p7i.9.0', 'p7i.11.0', 'p7e.9.0', 'p7e.10.0', 'p7e.11.0', 'p3b.0.1', 'p3b.0.3', 'p3b.0.5', 'p3b.1.1', 'p3b.1.3', 'p3b.1.5'].forEach(function (k) { o[k] = 1; });
+    return o;
+  })();
+
+  function rpBn_(s) { return String(s == null ? '' : s).replace(/[0-9]/g, function (d) { return '০১২৩৪৫৬৭৮৯'.charAt(d); }); }
 
   // data অবজেক্টে অটো ঘরগুলোর মান বসিয়ে দেয় (ফরম, প্রিন্ট ও সংরক্ষিত পুরনো ডাটা — সবখানে একই হিসাব)
   function rpAutoCalcData_(data) {
@@ -4722,7 +4731,47 @@ document.addEventListener('DOMContentLoaded', function () {
       if (any) data[x[0]] = toBnNumber(String(Math.round(sum * 100) / 100));
       else delete data[x[0]];
     });
+    rpBaitulmalCalc_(data);
+    rpOrgCalc_(data);
     return data;
+  }
+
+  // পৃষ্ঠা ৩ — ১. জনশক্তি: বর্তমান = বিগত + বৃদ্ধি;  ঘাটতি = বর্তমান − রিপোর্ট মাসের স্থানান্তর;  হার = বৃদ্ধি ÷ টার্গেট × ১০০
+  function rpOrgCalc_(data) {
+    [['p3b.0', 'aux.trfRukon'], ['p3b.1', 'aux.trfKormi']].forEach(function (x) {
+      const pre = x[0];
+      const past = rpNum_(data[pre + '.0']), incr = rpNum_(data[pre + '.2']), tgt = rpNum_(data[pre + '.4']), trf = rpNum_(data[x[1]]);
+      if (past === null && incr === null) { delete data[pre + '.1']; delete data[pre + '.3']; }
+      else {
+        const cur = (past || 0) + (incr || 0);
+        data[pre + '.1'] = rpBn_(String(Math.round(cur * 100) / 100));
+        data[pre + '.3'] = rpBn_(String(Math.round((cur - (trf || 0)) * 100) / 100));
+      }
+      if (tgt !== null && tgt > 0 && incr !== null) data[pre + '.5'] = rpBn_(String(Math.round(incr / tgt * 1000) / 10)) + '%';
+      else delete data[pre + '.5'];
+    });
+  }
+
+  // বায়তুলমাল (৭ নং পৃষ্ঠা):
+  //  মোট আয় = আয়ের সব সারির যোগফল;  সর্বমোট আয় = মোট আয় + গত মাসের উদ্বৃত্ত
+  //  মোট ব্যয় = ব্যয়ের সব সারির যোগফল;  গত মাসের উদ্বৃত্ত/ঘাটতি = সর্বমোট আয় − মোট ব্যয়
+  //  সর্বমোট ব্যয় = মোট ব্যয় + ঘাটতি (ঘাটতি থাকলে)
+  function rpBaitulmalCalc_(data) {
+    const setv = function (k, n) { if (n === null) delete data[k]; else data[k] = rpBn_(String(Math.round(n * 100) / 100)); };
+    let incAny = false, incSum = 0, expAny = false, expSum = 0;
+    for (let r = 0; r < 9; r++) {
+      const i = rpNum_(data['p7i.' + r + '.0']); if (i !== null) { incAny = true; incSum += i; }
+      const e = rpNum_(data['p7e.' + r + '.0']); if (e !== null) { expAny = true; expSum += e; }
+    }
+    const carry = rpNum_(data['p7i.10.0']);
+    setv('p7i.9.0', incAny ? incSum : null);
+    const carryAdd = (carry !== null && carry > 0) ? carry : 0;   // শুধু গত মাসের উদ্বৃত্ত থাকলে যোগ হয়
+    const totalInc = (incAny || carry !== null) ? incSum + carryAdd : null;
+    setv('p7i.11.0', totalInc);
+    setv('p7e.9.0', expAny ? expSum : null);
+    const closing = (totalInc !== null || expAny) ? (totalInc || 0) - expSum : null;
+    setv('p7e.10.0', closing);
+    setv('p7e.11.0', (expAny || closing !== null) ? expSum + (closing !== null && closing < 0 ? -closing : 0) : null);
   }
 
   function rpRep_(n, v) { const a = []; for (let k = 0; k < n; k++) a.push(v); return a; }
@@ -4743,7 +4792,7 @@ document.addEventListener('DOMContentLoaded', function () {
       const k = pre + '.' + r;
       let h = '<tr>';
       if (d.n !== undefined) h += '<td class="c">' + d.n + '</td>';
-      const cls = 'l' + (d.f.indexOf('s') >= 0 ? ' sm' : '') + (d.f.indexOf('b') >= 0 ? ' rt' : '');
+      const cls = 'l' + (d.f.indexOf('s') >= 0 ? ' sm' : '') + (d.f.indexOf('b') >= 0 ? ' rt' : '') + (d.f.indexOf('m') >= 0 ? ' md' : '');
       h += '<td class="' + cls + '">' + (d.l === null ? '{l:' + k + '.L}' : d.l) + '</td>';
       d.c.forEach(function (s, c) { h += rpCell_(s, k + '.' + c); });
       return h + '</tr>';
@@ -4881,7 +4930,7 @@ document.addEventListener('DOMContentLoaded', function () {
     p += rpTbl_(cOrg, hOrg('~জনশক্তির ধরণ'), rpRows_('p3b', [rpR_('সর্বমোট সদস্য (রুকন)', rpRep_(6, I)), rpR_('সর্বমোট কর্মী', rpRep_(6, I))]));
     p += '<div class="rp-h2">২. সহযোগী সদস্য:</div>';
     p += rpTbl_(cOrg, hOrg('~জনশক্তির ধরণ'), rpRows_('p3c', [
-      rpR_('মোট সহযোগী সদস্য (পুরুষ)', rpRep_(6, I)), rpR_('মোট সহযোগী সদস্য (মহিলা)', rpRep_(6, I), 's'), rpR_('সর্বমোট সহযোগী সদস্য**', rpRep_(6, I))]));
+      rpR_('মোট সহযোগী সদস্য (পুরুষ)', rpRep_(6, I)), rpR_('মোট সহযোগী সদস্য (মহিলা)', rpRep_(6, I), 'm'), rpR_('সর্বমোট সহযোগী সদস্য**', rpRep_(6, I))]));
     p += '<div class="rp-fn">* সদস্য (রুকন) ঘাটতির ক্ষেত্রে স্থানান্তর, ইন্তেকাল, বাতিল, ইস্তফা ও বিদেশ গমন সংখ্যার হিসাব আলাদাভাবে সংরক্ষণ করে মোট সংখ্যাটি এ ঘরে বসাতে হবে এবং এতদ্সংক্রান্ত তালিকা উর্ধ্বতন সংগঠনে জমা দিতে হবে।<br>** দাওয়াত ও তাবলিগের ‘ক’ এর অধীনে উল্লেখিত সকল সহযোগী সদস্যের সংখ্যা এ ছকে সর্বমোট সহযোগী সদস্যের ঘরে বসাতে হবে।</div>';
     p += '<div class="rp-h2">৩. বিভাগভিত্তিক তথ্য:</div>';
     (function () {
@@ -4920,7 +4969,7 @@ document.addEventListener('DOMContentLoaded', function () {
     p += rpTbl_(cOrg, rpHead_(['~ইউনিটের ধরন', '~বিগত সময়ের সংখ্যা', '~বর্তমান সংখ্যা', '~বৃদ্ধি', '~ঘাটতি', '~টার্গেট', '~বাস্তবায়নের হার']),
       rpRows_('p4e', [rpR_('মোট দাওয়াতি ইউনিট', rpRep_(6, I)), rpR_('মোট পারিবারিক ইউনিট', rpRep_(6, I))]));
     p += '<div class="rp-fn">* দাওয়াতি ইউনিট ও পারিবারিক ইউনিটের সংখ্যা মোট সাংগঠনিক ইউনিটে অন্তর্ভুক্ত হবে না।</div>';
-    p += '<div class="rp-h2 big2 dots">৬. কতটি ওয়ার্ডে এমারত রয়েছে: {d:p4f.a} বৃদ্ধি: {d:p4f.b}</div>';
+    p += '<div class="rp-emarat"><span>৬. কতটি ওয়ার্ডে এমারত রয়েছে:</span>{d:p4f.a}<span>বৃদ্ধি:</span>{d:p4f.b}</div>';
     p += '<div class="rp-h2">৭. বিদায়ী ছাত্র-ছাত্রী জনশক্তির সংগঠনে যোগদান:</div>';
     p += rpTbl_([34.75, 21.75, 21.75, 21.75], rpHead_(['বিবরণ', 'সদস্য/সদস্যা', 'সাথী / অগ্রসর কর্মী', 'কর্মী']), rpRows_('p4g', [rpR_('মোট যোগদানকৃত ছাত্র-ছাত্রী সংখ্যা', rpRep_(3, I))]));
     p += '<div class="rp-h2">৮. সফর:</div>';
@@ -5024,7 +5073,7 @@ document.addEventListener('DOMContentLoaded', function () {
       const tEx = ['মোট ব্যয় :', 'গত মাসের উদ্বৃত্ত / ঘাটতি :', 'সর্বমোট ব্যয় :'];
       const mk = function (pre, arr, tot, head) {
         const rows = arr.map(function (t) { return rpR_(t, [I]); }).concat(tot.map(function (t) { return rpR_(t, [I], 'b'); }));
-        return rpTbl_([63, 37], rpHead_([head, 'পরিমাণ']).replace(/<th>/g, '<th class="nb">'), rpRows_(pre, rows), 'big');
+        return rpTbl_([63, 37], rpHead_([head, 'পরিমাণ']), rpRows_(pre, rows), 'big');
       };
       p += rpTwo_(48.9, mk('p7i', inc, tIn, 'আয়ের বিবরণ'), 48.75, mk('p7e', exp, tEx, 'ব্যয়ের বিবরণ'));
     })();
@@ -5041,10 +5090,13 @@ document.addEventListener('DOMContentLoaded', function () {
   // ---------- রেন্ডার (ফরম ও প্রিন্ট একই স্পেক থেকে) ----------
   const RP_CSS_ = [
     ".rp-page{position:relative;width:184.6mm;min-height:271mm;font-family:'Noto Sans Bengali','Kalpurush','SolaimanLipi',Arial,sans-serif;font-size:9.5pt;line-height:1.28;color:#000;box-sizing:border-box;background:#fff}",
-    ".rp-body{padding-bottom:9mm}",
-    ".rp-foot{position:absolute;left:0;right:0;bottom:0;height:6mm;font-size:8.5pt}",
-    ".rp-foot .pn{position:absolute;left:0;right:0;text-align:center}",
-    ".rp-foot .fr{position:absolute;right:0;top:0;white-space:pre}",
+    ".rp-page{display:flex;flex-direction:column}",
+    ".rp-body{flex:1 1 auto}",
+    ".rp-foot{position:relative;flex:0 0 7mm;height:7mm;font-size:8.5pt;display:flex;align-items:flex-end;justify-content:flex-end}",
+    ".rp-foot .pn{position:absolute;left:0;right:0;bottom:0;text-align:center;transform:translateY(3.5mm)}",
+    ".rp-foot .fr{white-space:pre;position:relative;transform:translateY(3.5mm)}",
+    "table.rp td.l.md{font-size:8.6pt;white-space:nowrap}",
+    ".rp-emarat{display:flex;align-items:baseline;gap:2mm;font-weight:700;font-size:11.5pt;margin:3mm 0 2mm}.rp-emarat span{white-space:nowrap}.rp-emarat .rpd{flex:1 1 0;min-width:0;font-weight:400}.rp-emarat>:nth-child(2){flex-grow:2.2}.rp-emarat>:nth-child(4){flex-grow:1.4}",
     ".rp-top{text-align:center;margin-bottom:2mm}",
     ".rp-bis{font-size:8pt}.rp-title{font-size:15pt;font-weight:700;line-height:1.2}.rp-sub{font-size:11.5pt;font-weight:700}.rp-star{font-size:7.5pt}",
     ".rp-sel{text-decoration:underline}",
@@ -5074,12 +5126,14 @@ document.addEventListener('DOMContentLoaded', function () {
     ".rp-endline{border-top:1.4px solid #000;margin-top:1.5mm}",
     ".rp-page input,.rp-page textarea{font:inherit;color:#000;border:0;background:transparent;width:100%;box-sizing:border-box;text-align:center;padding:0;margin:0;outline:none;min-width:0}",
     ".rp-page .rps{display:flex;align-items:center;justify-content:center;gap:1px}.rp-page .rps i{font-style:normal}.rp-page .rps input{flex:1 1 0;width:0}",
-    ".rp-page .rpauto{background:#eef6f1;font-weight:700}.rp-page .rpd{border-bottom:1px dotted #000;flex:1;text-align:left;min-width:12mm}.rp-page .rpd.rv{display:inline-block;min-height:1.2em;border-bottom:1px dotted #000}",
+    ".rp-page .rpauto{background:#eef6f1;font-weight:700}.rp-page .rpd{border-bottom:1px dotted #000;flex:1;text-align:center;min-width:12mm}.rp-page .rpd.rv{display:inline-block;min-height:1.2em;border-bottom:1px dotted #000;text-align:center}",
     ".rp-page td.l input{text-align:left}",
-    ".rp-page select.rpd{flex:1;min-width:30mm;max-width:62mm;font:inherit;border:0;border-bottom:1px dotted #000;background:transparent;text-align:left;padding:0;outline:none;-webkit-appearance:none;appearance:none}",
-    ".rp-page textarea{display:block;text-align:left;border:0;resize:none;line-height:1.5;font-size:10pt}",
+    ".rp-page input,.rp-page select,.rp-page textarea{border-radius:0 !important;box-shadow:none !important;-webkit-appearance:none;appearance:none}",
+    ".rp-page input.rpd,.rp-page select.rpd{border-top:0 !important;border-left:0 !important;border-right:0 !important;border-bottom:1px dotted #000 !important}",
+    ".rp-page select.rpd{flex:1;min-width:30mm;max-width:62mm;font:inherit;border:0;border-bottom:1px dotted #000;background:transparent;text-align:center;text-align-last:center;padding:0;outline:none;-webkit-appearance:none;appearance:none}",
+    ".rp-page textarea{display:block;text-align:justify;border:0;resize:none;line-height:1.5;font-size:10pt}",
     ".rp-page .rv{display:inline-block;min-width:1em;white-space:pre-wrap}.rp-page td .rv{display:block;min-height:1.1em}.rp-page .rps .rv{display:inline-block;flex:1;text-align:center;min-height:1.1em}",
-    ".rp-page .rta{display:block;white-space:pre-wrap;font-size:10pt;line-height:1.5;text-align:left}"
+    ".rp-page .rta{display:block;white-space:pre-wrap;font-size:10pt;line-height:1.5;text-align:justify}"
   ].join('\n');
 
   const RP_TA_H_ = { 'p7.note': '24mm', 'p7.cmt': '44mm' };
@@ -5095,14 +5149,14 @@ document.addEventListener('DOMContentLoaded', function () {
           const n = parseInt(t.slice(1), 10);
           const parts = [];
           for (let q = 0; q < n; q++) {
-            const v = data[k + '#' + q] || '';
+            const v = rpBn_(data[k + '#' + q] || '');
             parts.push(mode === 'form'
               ? '<input type="text" data-k="' + k + '#' + q + '" value="' + escapeHtml(v) + '">'
               : '<span class="rv">' + (escapeHtml(v) || '&nbsp;') + '</span>');
           }
           return '<span class="rps">' + parts.join('<i>/</i>') + '</span>';
         }
-        const v = data[k] || '';
+        const v = (t === 'm') ? (data[k] || '') : rpBn_(data[k] || '');
         if (t === 'm') {
           if (mode !== 'form') return '<span class="rv rpd">' + (escapeHtml(v) || '&nbsp;') + '</span>';
           const opts = RP_MONTHS_.slice();
@@ -5132,6 +5186,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // ---------- ফরম নিয়ন্ত্রণ ----------
   let _rpEditId = '';
+  let _rpAux_ = {};   // স্থানান্তর সংখ্যা ইত্যাদি লুকানো মান (ঘাটতি হিসাবের জন্য)
   let _rpList = [];
 
   function rpInjectCss_() {
@@ -5145,7 +5200,7 @@ document.addEventListener('DOMContentLoaded', function () {
       '\n#rpPreview{position:fixed;top:0;left:0;right:0;bottom:0;z-index:9999;background:#525659;display:flex;flex-direction:column}' +
       '\n.rpv-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 14px;background:#323639;color:#fff;flex-wrap:wrap}' +
       '\n.rpv-body{flex:1;overflow:auto;padding:14px}' +
-      '\n.rp-prev .rp-page{height:271mm;min-height:0;overflow:hidden}.rp-prev .rp-sheet{min-height:0}' +
+      '\n.rp-prev .rp-page{height:271mm;min-height:0;overflow:visible}.rp-prev .rp-sheet{min-height:0}' +
       '\n.rp-savebar{position:sticky;bottom:0;background:#fff;border-top:1px solid #ddd;padding:10px 0;margin-top:10px;display:flex;gap:10px;z-index:5}';
     document.head.appendChild(st);
   }
@@ -5154,16 +5209,67 @@ document.addEventListener('DOMContentLoaded', function () {
     const data = {};
     const root = document.getElementById('rpSheets');
     root.querySelectorAll('[data-k]').forEach(function (el) { if (el.value !== '') data[el.getAttribute('data-k')] = el.value; });
+    Object.keys(_rpAux_).forEach(function (k) { data[k] = _rpAux_[k]; });
     data['h.type'] = 'মাসিক';
     return data;
   }
 
   function rpShowForm_(data) {
+    _rpAux_ = {};
+    Object.keys(data).forEach(function (k) { if (k.indexOf('aux.') === 0) _rpAux_[k] = data[k]; });
     rpAutoCalcData_(data);
     document.getElementById('rpSheets').innerHTML = rpRenderPages_('form', data);
   }
 
   // কোনো সংখ্যা বদলালে অটো ঘরগুলো সঙ্গে সঙ্গে হালনাগাদ
+  // আগের মাসের রিপোর্টের "গত মাসের উদ্বৃত্ত/ঘাটতি" (ব্যয় অংশ) → এ মাসের আয় অংশের "গত মাসের উদ্বৃত্ত"
+  function rpFetchPrevBalance_() {
+    const g = function (k) { const el = document.querySelector('#rpSheets [data-k="' + k + '"]'); return el ? el.value.trim() : ''; };
+    const month = g('h.month'), year = g('h.year'), name = g('h.union');
+    const idx = RP_MONTHS_.indexOf(month);
+    if (idx < 0 || !year || !name) return;
+    let pm = RP_MONTHS_[idx - 1], py = rpYearKey_(year);
+    if (idx === 0) { pm = 'ডিসেম্বর'; py = String((parseInt(py, 10) || 0) - 1); }
+    google.script.run
+      .withSuccessHandler(function (res) {
+        if (!res || !res.success || !res.data || !res.data.length) return;
+        const d = rpAutoCalcData_(Object.assign({}, res.data[0].data));
+        const bal = rpNum_(d['p7e.10.0']);
+        if (bal === null) return;
+        const el = document.querySelector('#rpSheets [data-k="p7i.10.0"]');
+        if (!el) return;
+        el.value = rpBn_(String(bal));
+        rpRecalcDom_();
+      })
+      .withFailureHandler(function () { /* নীরবে ব্যর্থ */ })
+      .getUnionReportsForSum(py, [pm], name);
+  }
+
+  // সদস্য তালিকা ও পরিকল্পনা থেকে: পৃষ্ঠা ৩ (বিগত/বৃদ্ধি/টার্গেট) ও পৃষ্ঠা ১ (মোট জনশক্তি সংখ্যা) — বসার পরও পরিবর্তনযোগ্য
+  function rpFetchMemberStats_() {
+    const g = function (k) { const el = document.querySelector('#rpSheets [data-k="' + k + '"]'); return el ? el.value.trim() : ''; };
+    const month = g('h.month'), year = rpYearKey_(g('h.year'));
+    if (RP_MONTHS_.indexOf(month) < 0 || !year) return;
+    google.script.run
+      .withSuccessHandler(function (res) {
+        if (!res || !res.success || !res.data) return;
+        const s = res.data;
+        const put = function (k, v) {
+          const el = document.querySelector('#rpSheets [data-k="' + k + '"]');
+          if (el) el.value = (v === null || v === undefined || v === '') ? '' : rpBn_(String(v));
+        };
+        put('p3b.0.0', s.past.rukon); put('p3b.0.2', s.incr.rukon); put('p3b.0.4', s.target.rukon);
+        put('p3b.1.0', s.past.kormi); put('p3b.1.2', s.incr.kormi); put('p3b.1.4', s.target.kormi);
+        put('p1b.0.0', s.upto.male.rukon); put('p1b.0.1', s.upto.male.kormi);
+        put('p1b.0.2', s.upto.female.rukon); put('p1b.0.3', s.upto.female.kormi);
+        _rpAux_['aux.trfRukon'] = String(s.trf.rukon);
+        _rpAux_['aux.trfKormi'] = String(s.trf.kormi);
+        rpRecalcDom_();
+      })
+      .withFailureHandler(function () { /* নীরবে ব্যর্থ */ })
+      .getReportMemberStats(year, month);
+  }
+
   function rpRecalcDom_() {
     const data = rpCollect_();
     rpAutoCalcData_(data);
@@ -5182,6 +5288,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   function rpReset_() {
     _rpEditId = '';
+    _rpAux_ = {};
     rpShowForm_(rpNewData_());
     document.getElementById('rpSaveBtn').textContent = '💾 সংরক্ষণ';
   }
@@ -5352,7 +5459,12 @@ document.addEventListener('DOMContentLoaded', function () {
         } else {
           data = rpSumData_(list);
           const last = list[list.length - 1].data || {};
-          ['h.upazila', 'h.amir'].forEach(function (k) { if (last[k]) data[k] = last[k]; });
+          ['h.upazila', 'h.amir', 'p7.nisab'].forEach(function (k) { if (last[k]) data[k] = last[k]; });
+          const first = list[0].data || {};
+          if (first['p7i.10.0']) data['p7i.10.0'] = first['p7i.10.0']; else delete data['p7i.10.0'];   // শুরুর উদ্বৃত্ত
+          // মোট জনশক্তি সংখ্যা (বছর/মাস শেষের অবস্থা) = শেষ মাসেরটি;  বিগত সময়ের সংখ্যা = প্রথম মাসেরটি
+          ['p1b.0.0', 'p1b.0.1', 'p1b.0.2', 'p1b.0.3'].forEach(function (k) { if (last[k]) data[k] = last[k]; else delete data[k]; });
+          ['p3b.0.0', 'p3b.1.0'].forEach(function (k) { if (first[k]) data[k] = first[k]; else delete data[k]; });
           if (list.length < months.length) showToast(toBnNumber(months.length) + ' মাসের মধ্যে ' + toBnNumber(list.length) + 'টি মাসের রিপোর্ট পাওয়া গেছে: ' + list.map(function (x) { return x.month; }).join(', '), 'success');
         }
         data['h.month'] = month;
@@ -5392,7 +5504,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const MM = 96 / 25.4;
     doc.querySelectorAll('.rp-page').forEach(function (pg) {
       const body = pg.querySelector('.rp-body');
-      const avail = 271 * MM - 1;
+      const avail = (271 - 7) * MM - 1;
       body.style.zoom = '';
       const h = body.scrollHeight;
       if (h > avail) body.style.zoom = String(Math.max(0.5, (avail / h) - 0.005));
@@ -5406,7 +5518,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const css = RP_CSS_ +
       '\n@page{size:A4 portrait;margin:0.5in}html,body{margin:0;padding:0;background:#fff}' +
       '\n.rp-sheet{padding:0;margin:0;width:184.6mm}' +
-      '\n.rp-page{height:271mm;min-height:0;overflow:hidden;break-after:page;page-break-after:always}' +
+      '\n.rp-page{height:271mm;min-height:0;overflow:visible;break-after:page;page-break-after:always}' +
       '\n.rp-sheet:last-child .rp-page{break-after:auto;page-break-after:auto}' +
       '\n*{-webkit-print-color-adjust:exact;print-color-adjust:exact}';
     w.document.open();
@@ -5439,8 +5551,20 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('rpPrintBtn').addEventListener('click', rpPreviewFromFilters_);
     rpPopulateFilters_();
     document.getElementById('rpSheets').addEventListener('input', function (e) {
+      const el = e.target;
+      const k = el && el.getAttribute && el.getAttribute('data-k');
+      if (!k) return;
+      if (/[0-9]/.test(el.value)) {          // ইংরেজি সংখ্যা লিখলে অটো বাংলা
+        const pos = el.selectionStart;
+        el.value = rpBn_(el.value);
+        try { el.setSelectionRange(pos, pos); } catch (err) { /* ignore */ }
+      }
+      if (k.indexOf('p1') === 0 || k.indexOf('p7') === 0 || k.indexOf('p3b') === 0) rpRecalcDom_();
+    });
+    document.getElementById('rpSheets').addEventListener('change', function (e) {
       const k = e.target && e.target.getAttribute && e.target.getAttribute('data-k');
-      if (k && k.charAt(0) === 'p' && k.indexOf('p1') === 0) rpRecalcDom_();
+      if (k === 'h.month' || k === 'h.year' || k === 'h.union') rpFetchPrevBalance_();
+      if (k === 'h.month' || k === 'h.year') rpFetchMemberStats_();
     });
     rpReset_();
   }

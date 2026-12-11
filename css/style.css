@@ -1049,12 +1049,12 @@
 .stk-thumb { max-width: 90px; max-height: 90px; border: 1px solid #ccc; border-radius: 4px; cursor: pointer; background: #fff; display: block; }
 
 
-/* ===== প্রিন্ট: "@Am Shahed" ফুটার — আসল পেজ-ফুটার (প্রতি পৃষ্ঠার নিচের ০.৫ ইঞ্চি মার্জিনে, ডানপাশে) ===== */
+/* ===== প্রিন্ট: "@Poweredby" ফুটার — আসল পেজ-ফুটার (প্রতি পৃষ্ঠার নিচের ০.৫ ইঞ্চি মার্জিনে, ডানপাশে) ===== */
 @media print {
   .print-footer { display: none !important; }
   @page {
     @bottom-right {
-      content: "@Am Shahed : 01605721296";
+      content: "@Poweredby: AMShahed: 01605721296";
       font-size: 9px;
       color: #000;
       text-align: right;
@@ -1063,3 +1063,13 @@
     }
   }
 }
+
+
+/* ---- পরিকল্পনা ---- */
+.pln-sec { margin: 18px 0 8px; font-size: 15px; color: #0d5c3a; border-bottom: 1px solid #e0e0e0; padding-bottom: 4px; }
+.pln-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 14px; }
+.pln-grid .form-group { margin-bottom: 0; }
+.pln-cell { font-size: 12.5px; line-height: 1.7; white-space: nowrap; }
+.plan-sec-row td { background: #eef6f1; font-weight: 700; color: #0d5c3a; }
+.plan-bar { height: 8px; background: #e6e6e6; border-radius: 4px; overflow: hidden; margin-top: 3px; min-width: 70px; }
+.plan-bar > span { display: block; height: 100%; background: #2e8b57; }

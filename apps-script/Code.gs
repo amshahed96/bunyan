@@ -82,6 +82,7 @@ function calcMonthlyRateAssessedTotal_(rateHistorySorted, targetYear, targetMont
 }
 
 const JONOSHOKTI_HEADERS = ['আইডি', 'নাম', 'মোবাইল', 'শাখা', 'মান', 'সদস্য হওয়ার তারিখ', 'পেশা', 'ঠিকানা', 'অঞ্চলের নাম', 'তৈরির সময়'];
+const MEMBER_GENDER_COL = 11;   // লিঙ্গ (পুরুষ/মহিলা) — আগের কলামের ক্রম না ভেঙে শেষে যুক্ত
 const MAAN_OPTIONS = ['রুকন', 'অগ্রসর কর্মী', 'কর্মী', 'সহযোগী সদস্য', 'সুধী'];
 
 const DRIVE_FOLDER_NAME = 'Jamaat_System_Uploads';
@@ -321,8 +322,10 @@ function getAllMembers() {
     if (lastRow < 2) return { success: true, data: [] };
 
     const rows = sheet.getRange(2, 1, lastRow - 1, JONOSHOKTI_HEADERS.length).getValues();
-    const members = rows.map(function (r) {
+    const genders = sheet.getMaxColumns() >= MEMBER_GENDER_COL ? sheet.getRange(2, MEMBER_GENDER_COL, lastRow - 1, 1).getValues() : [];
+    const members = rows.map(function (r, idx) {
       return {
+        gender: (genders[idx] && genders[idx][0] === 'মহিলা') ? 'মহিলা' : 'পুরুষ',
         id: r[0],
         name: r[1],
         mobile: r[2],
@@ -364,6 +367,12 @@ function searchMembersByName(nameQuery) {
   }
 }
 
+function setMemberGender_(sheet, row, gender) {
+  if (sheet.getMaxColumns() < MEMBER_GENDER_COL) sheet.insertColumnsAfter(sheet.getMaxColumns(), MEMBER_GENDER_COL - sheet.getMaxColumns());
+  if (!sheet.getRange(1, MEMBER_GENDER_COL).getValue()) sheet.getRange(1, MEMBER_GENDER_COL).setValue('লিঙ্গ');
+  sheet.getRange(row, MEMBER_GENDER_COL).setValue(gender === 'মহিলা' ? 'মহিলা' : 'পুরুষ');
+}
+
 function saveMember(formData) {
   try {
     const sheet = getOrCreateSheet_(SHEET_NAMES.JONOSHOKTI, JONOSHOKTI_HEADERS);
@@ -387,6 +396,7 @@ function saveMember(formData) {
               formData.address || '',
               formData.zone || ''
             ]]);
+            setMemberGender_(sheet, rowIndex, formData.gender);
             SpreadsheetApp.flush();
             return { success: true, message: 'সদস্যের তথ্য আপডেট করা হয়েছে', id: formData.id };
           }
@@ -411,6 +421,7 @@ function saveMember(formData) {
         new Date()
       ];
       sheet.getRange(newRowIndex, 1, 1, rowData.length).setValues([rowData]);
+      setMemberGender_(sheet, newRowIndex, formData.gender);
       SpreadsheetApp.flush();
       return { success: true, message: 'নতুন সদস্য সংরক্ষণ করা হয়েছে', id: newId };
     }
@@ -3640,6 +3651,86 @@ function getUnionReportsForSum(year, months, name) {
     });
     const data = months.filter(function (m) { return byMonth[m]; }).map(function (m) { return { month: m, data: byMonth[m] }; });
     return { success: true, data: data };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+}
+
+
+/** তারিখ-মান (Date / dd/MM/yyyy / yyyy-MM-dd / বাংলা অঙ্ক) থেকে বছর-মাস কী (বছর*১২ + মাস০-ভিত্তিক); না থাকলে null */
+function ymKeyOf_(v) {
+  if (!v) return null;
+  if (Object.prototype.toString.call(v) === '[object Date]') return v.getFullYear() * 12 + v.getMonth();
+  const s = String(v).replace(/[০-৯]/g, function (d) { return '০১২৩৪৫৬৭৮৯'.indexOf(d); }).trim();
+  let m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/);
+  if (m) return parseInt(m[3], 10) * 12 + (parseInt(m[2], 10) - 1);
+  m = s.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})$/);
+  if (m) return parseInt(m[1], 10) * 12 + (parseInt(m[2], 10) - 1);
+  return null;
+}
+
+/**
+ * সাংগঠনিক রিপোর্টের জন্য সদস্য-পরিসংখ্যান (রিপোর্ট মাস = month, সন = year):
+ *  past  = রিপোর্ট মাসের আগ পর্যন্ত (গত মাস পর্যন্ত) মোট রুকন/কর্মী (কর্মী = কর্মী + অগ্রসর কর্মী)
+ *  incr  = রিপোর্ট মাসে সংযুক্ত সংখ্যা (সদস্য হওয়ার তারিখ ওই মাসে)
+ *  upto  = রিপোর্ট মাস পর্যন্ত পুরুষ/মহিলা ভেদে মোট রুকন/কর্মী
+ *  trf   = রিপোর্ট মাসে স্থানান্তরিত রুকন/কর্মী
+ *  target= ওই সনের পরিকল্পনার (রুকন/কর্মী বৃদ্ধি ÷ ১২)
+ */
+function getReportMemberStats(year, month) {
+  try {
+    const MONTHS = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
+    const mi = MONTHS.indexOf(String(month || '').trim());
+    const y = parseInt(String(year || '').replace(/[০-৯]/g, function (d) { return '০১২৩৪৫৬৭৮৯'.indexOf(d); }), 10);
+    if (mi < 0 || !y) return { success: false, error: 'মাস/সন সঠিক নয়' };
+    const monthKey = y * 12 + mi;
+    const grp = function (maan) {
+      maan = String(maan || '').trim();
+      if (maan === 'রুকন') return 'rukon';
+      if (maan === 'কর্মী' || maan === 'অগ্রসর কর্মী') return 'kormi';
+      return '';
+    };
+    const out = {
+      past: { rukon: 0, kormi: 0 }, incr: { rukon: 0, kormi: 0 }, trf: { rukon: 0, kormi: 0 },
+      upto: { male: { rukon: 0, kormi: 0 }, female: { rukon: 0, kormi: 0 } }, target: { rukon: 0, kormi: 0 }
+    };
+    const sheet = getOrCreateSheet_(SHEET_NAMES.JONOSHOKTI, JONOSHOKTI_HEADERS);
+    const lastRow = sheet.getLastRow();
+    if (lastRow >= 2) {
+      const rows = sheet.getRange(2, 1, lastRow - 1, JONOSHOKTI_HEADERS.length).getValues();
+      const genders = sheet.getMaxColumns() >= MEMBER_GENDER_COL ? sheet.getRange(2, MEMBER_GENDER_COL, lastRow - 1, 1).getValues() : [];
+      rows.forEach(function (r, idx) {
+        if (!r[0]) return;
+        const k = grp(r[4]);
+        if (!k) return;
+        const jk = ymKeyOf_(r[5]);                // তারিখ না থাকলে আগের সদস্য ধরা হয়
+        if (jk === null || jk < monthKey) out.past[k]++;
+        if (jk === monthKey) out.incr[k]++;
+        if (jk === null || jk <= monthKey) {
+          const female = genders[idx] && genders[idx][0] === 'মহিলা';
+          out.upto[female ? 'female' : 'male'][k]++;
+        }
+      });
+    }
+    const tSheet = getOrCreateSheet_(SHEET_NAMES.STHANANTOR, STHANANTOR_HEADERS);
+    const tLast = tSheet.getLastRow();
+    if (tLast >= 2) {
+      tSheet.getRange(2, 1, tLast - 1, STHANANTOR_HEADERS.length).getValues().forEach(function (r) {
+        if (!r[0]) return;
+        const k = grp(r[5]);
+        if (k && ymKeyOf_(r[8]) === monthKey) out.trf[k]++;
+      });
+    }
+    const plans = getPorikolponaList();
+    if (plans.success) {
+      plans.data.forEach(function (p) {
+        if (parseInt(p.year, 10) === y && p.data && p.data.manpower) {
+          out.target.rukon = Math.round((parseFloat(p.data.manpower.rukon) || 0) / 12 * 100) / 100;
+          out.target.kormi = Math.round((parseFloat(p.data.manpower.kormi) || 0) / 12 * 100) / 100;
+        }
+      });
+    }
+    return { success: true, data: out };
   } catch (err) {
     return { success: false, error: err.message };
   }
