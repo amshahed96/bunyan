@@ -38,7 +38,8 @@ const SHEET_NAMES = {
   BAYULMAL_BYAY: 'BaitulmalByay',
   BISHESH_AY: 'BisheshAy',
   STICKER: 'Sticker',
-  PORIKOLPONA: 'Porikolpona'
+  PORIKOLPONA: 'Porikolpona',
+  UNION_REPORT: 'SangothonikReport5'
 };
 
 const BN_MONTHS = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
@@ -3522,6 +3523,95 @@ function getPorikolponaOverview(year) {
       });
     }
     return { success: true, data: { years: years, year: y, plan: plan, actual: { manpower: manpower, baitulmal: baitulmal } } };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+}
+
+
+// ================== সাংগঠনিক রিপোর্ট (পৌরসভা/ইউনিয়ন ফরম নং ৫ — ৭ পৃষ্ঠা) ==================
+const UNION_REPORT_HEADERS = ['আইডি', 'ধরণ', 'মাস', 'সন', 'নাম', 'ডাটা (JSON)', 'তৈরির সময়', 'হালনাগাদের সময়'];
+
+function getUnionReportList() {
+  try {
+    const sheet = getOrCreateSheet_(SHEET_NAMES.UNION_REPORT, UNION_REPORT_HEADERS);
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return { success: true, data: [] };
+    const rows = sheet.getRange(2, 1, lastRow - 1, 5).getValues();
+    const data = rows.filter(function (r) { return r[0]; }).map(function (r) {
+      return { id: r[0], type: r[1], month: r[2], year: r[3], name: r[4] };
+    }).reverse();
+    return { success: true, data: data };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+}
+
+function getUnionReport(id) {
+  try {
+    const sheet = getOrCreateSheet_(SHEET_NAMES.UNION_REPORT, UNION_REPORT_HEADERS);
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return { success: false, error: 'রিপোর্ট পাওয়া যায়নি' };
+    const rows = sheet.getRange(2, 1, lastRow - 1, 6).getValues();
+    for (let i = 0; i < rows.length; i++) {
+      if (String(rows[i][0]) === String(id)) {
+        let d = {};
+        try { d = JSON.parse(rows[i][5] || '{}'); } catch (e) { d = {}; }
+        return { success: true, data: d };
+      }
+    }
+    return { success: false, error: 'রিপোর্ট পাওয়া যায়নি' };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+}
+
+function saveUnionReport(fd) {
+  try {
+    const sheet = getOrCreateSheet_(SHEET_NAMES.UNION_REPORT, UNION_REPORT_HEADERS);
+    const json = JSON.stringify(fd.data || {});
+    if (json.length > 49000) return { success: false, error: 'ডাটা অনেক বড় হয়ে গেছে (সীমা ৪৯,০০০ অক্ষর)' };
+    const meta = [fd.type || '', fd.month || '', fd.year || '', fd.name || ''];
+    if (fd.id) {
+      const lastRow = sheet.getLastRow();
+      const ids = lastRow >= 2 ? sheet.getRange(2, 1, lastRow - 1, 1).getValues() : [];
+      for (let i = 0; i < ids.length; i++) {
+        if (String(ids[i][0]) === String(fd.id)) {
+          const rng = sheet.getRange(i + 2, 2, 1, 5);
+          rng.setNumberFormat('@');
+          rng.setValues([meta.concat([json])]);
+          sheet.getRange(i + 2, 8).setValue(new Date());
+          SpreadsheetApp.flush();
+          return { success: true, message: 'রিপোর্ট আপডেট করা হয়েছে', id: fd.id };
+        }
+      }
+      return { success: false, error: 'রিপোর্ট খুঁজে পাওয়া যায়নি' };
+    }
+    const newId = 'RP' + new Date().getTime() + Math.floor(Math.random() * 1000);
+    const row = sheet.getLastRow() + 1;
+    sheet.getRange(row, 2, 1, 5).setNumberFormat('@');
+    sheet.getRange(row, 1, 1, UNION_REPORT_HEADERS.length).setValues([[newId].concat(meta, [json, new Date(), new Date()])]);
+    SpreadsheetApp.flush();
+    return { success: true, message: 'রিপোর্ট সংরক্ষণ করা হয়েছে', id: newId };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+}
+
+function deleteUnionReport(id) {
+  try {
+    const sheet = getOrCreateSheet_(SHEET_NAMES.UNION_REPORT, UNION_REPORT_HEADERS);
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return { success: false, error: 'কোনো তথ্য নেই' };
+    const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    for (let i = 0; i < ids.length; i++) {
+      if (String(ids[i][0]) === String(id)) {
+        sheet.deleteRow(i + 2);
+        SpreadsheetApp.flush();
+        return { success: true, message: 'রিপোর্ট মুছে ফেলা হয়েছে' };
+      }
+    }
+    return { success: false, error: 'রিপোর্ট খুঁজে পাওয়া যায়নি' };
   } catch (err) {
     return { success: false, error: err.message };
   }
