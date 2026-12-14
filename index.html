@@ -76,6 +76,22 @@
           </ul>
         </li>
         <li class="nav-group">
+          <a href="#" class="nav-link nav-group-toggle" id="patrikaToggle">📰 পত্রিকা <span class="caret">▾</span></a>
+          <ul class="nav-submenu" id="patrikaSubmenu">
+            <li><a href="#" class="nav-link sub-link" data-page="patrika-price">💰 মূল্য নির্ধারণ ফরম</a></li>
+            <li><a href="#" class="nav-link sub-link" data-page="patrika-dhajjo">📋 শাখা ভিত্তিক ধার্য্য ফরম</a></li>
+            <li><a href="#" class="nav-link sub-link" data-page="patrika-bill">🧾 পত্রিকা বিল ফরম</a></li>
+            <li><a href="#" class="nav-link sub-link" data-page="patrika-subscriber">👥 গ্রাহক লিস্ট</a></li>
+          </ul>
+        </li>
+        <li class="nav-group">
+          <a href="#" class="nav-link nav-group-toggle" id="socialToggle">🏫 সামাজিক প্রতিষ্ঠান <span class="caret">▾</span></a>
+          <ul class="nav-submenu" id="socialSubmenu">
+            <li><a href="#" class="nav-link sub-link" data-page="mosque-mission">🕌 মসজিদ তালিকা</a></li>
+            <li><a href="#" class="nav-link sub-link" data-page="social-institution">🏫 প্রতিষ্ঠান</a></li>
+          </ul>
+        </li>
+        <li class="nav-group">
           <a href="#" class="nav-link nav-group-toggle" id="branchExtraToggle">🏢 শাখা সেটাপ <span class="caret">▾</span></a>
           <ul class="nav-submenu" id="branchExtraSubmenu">
             <li><a href="#" class="nav-link sub-link" data-page="branch">⚙️ শাখা সেটাপ ও কমিটি</a></li>
@@ -173,11 +189,11 @@
           </div>
           <div class="info-row">
             <span class="info-label">উদ্দেশ্য ও লক্ষ্য</span>
-            <p class="info-value-block" id="view-purpose">—</p>
+            <p class="info-value-block" id="view-purpose" style="text-align:justify;">—</p>
           </div>
           <div class="info-row">
             <span class="info-label">প্রতিষ্ঠার ইতিহাস</span>
-            <p class="info-value-block" id="view-history">—</p>
+            <p class="info-value-block" id="view-history" style="text-align:justify;">—</p>
           </div>
         </div>
 
@@ -187,8 +203,8 @@
           <h3>আমাদের সম্পর্কে</h3>
           <table class="print-table">
             <tr><td class="p-label">প্রতিষ্ঠাকাল</td><td id="aprint-foundingDate"></td></tr>
-            <tr><td class="p-label">উদ্দেশ্য ও লক্ষ্য</td><td id="aprint-purpose"></td></tr>
-            <tr><td class="p-label">প্রতিষ্ঠার ইতিহাস</td><td id="aprint-history"></td></tr>
+            <tr><td class="p-label">উদ্দেশ্য ও লক্ষ্য</td><td id="aprint-purpose" style="text-align:justify;"></td></tr>
+            <tr><td class="p-label">প্রতিষ্ঠার ইতিহাস</td><td id="aprint-history" style="text-align:justify;"></td></tr>
           </table>
           <p class="print-footer">@Poweredby: AMShahed: 01605721296</p>
         </div>
@@ -202,11 +218,11 @@
             </div>
             <div class="form-group">
               <label>উদ্দেশ্য ও লক্ষ্য</label>
-              <textarea id="input-purpose" rows="4" placeholder="উদ্দেশ্য ও লক্ষ্য লিখুন"></textarea>
+              <textarea id="input-purpose" style="text-align:justify;" rows="4" placeholder="উদ্দেশ্য ও লক্ষ্য লিখুন"></textarea>
             </div>
             <div class="form-group">
               <label>প্রতিষ্ঠার ইতিহাস</label>
-              <textarea id="input-history" rows="6" placeholder="প্রতিষ্ঠার ইতিহাস লিখুন"></textarea>
+              <textarea id="input-history" style="text-align:justify;" rows="6" placeholder="প্রতিষ্ঠার ইতিহাস লিখুন"></textarea>
             </div>
             <div class="form-actions">
               <button type="button" class="btn btn-primary" id="aboutSaveBtn">💾 সংরক্ষণ করুন</button>
@@ -901,6 +917,14 @@
           <div id="plnList" class="list-scroll compact"><div class="no-result">লোড হচ্ছে...</div></div>
         </div>
       </section>
+
+      <!-- ================= সামাজিক প্রতিষ্ঠান (JS দিয়ে ভরা হয়) ================= -->
+      <section id="page-patrika-price" class="page"></section>
+      <section id="page-patrika-dhajjo" class="page"></section>
+      <section id="page-patrika-bill" class="page"></section>
+      <section id="page-patrika-subscriber" class="page"></section>
+      <section id="page-mosque-mission" class="page"></section>
+      <section id="page-social-institution" class="page"></section>
 
       <!-- ================= উপশাখা ধার্য্য পেজ ================= -->
       <section id="page-upashakha-dhajjo" class="page">

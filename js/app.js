@@ -24,6 +24,8 @@ document.addEventListener('DOMContentLoaded', function () {
     initMashikAyByayReport();
     initMashikNirbachon();
     initUnionReport_();
+    initSocial_();
+    initPatrika_();
     initPrakashonaKroy();
     initPrakashonaBikroy();
     initPrakashonaBili();
@@ -155,6 +157,8 @@ document.addEventListener('DOMContentLoaded', function () {
       { toggle: document.getElementById('baitulmalToggle'), submenu: document.getElementById('baitulmalSubmenu') },
       { toggle: document.getElementById('zakatToggle'), submenu: document.getElementById('zakatSubmenu') },
       { toggle: document.getElementById('prakashonaToggle'), submenu: document.getElementById('prakashonaSubmenu') },
+      { toggle: document.getElementById('patrikaToggle'), submenu: document.getElementById('patrikaSubmenu') },
+      { toggle: document.getElementById('socialToggle'), submenu: document.getElementById('socialSubmenu') },
       { toggle: document.getElementById('branchExtraToggle'), submenu: document.getElementById('branchExtraSubmenu') }
     ];
 
@@ -323,7 +327,13 @@ document.addEventListener('DOMContentLoaded', function () {
     committeeCard: 'committeeViewCard',
     subupFormCard: 'subupListCard',
     plnFormCard: 'plnListCard',
-    rpFormCard: 'rpListCard'
+    rpFormCard: 'rpListCard',
+    pkpFormCard: 'pkpListCard',
+    pkdFormCard: 'pkdListCard',
+    pkbFormCard: 'pkbListCard',
+    pkgFormCard: 'pkgListCard',
+    mqFormCard: 'mqListCard',
+    siFormCard: 'siListCard'
   };
 
   function bindFormToggle_(btnId, cardId) {
@@ -355,7 +365,13 @@ document.addEventListener('DOMContentLoaded', function () {
     'manobik-sohayota': [['msFormToggleBtn', 'msFormCard']],
     'sticker': [['stkFormToggleBtn', 'stkFormCard']],
     'porikolpona': [['plnFormToggleBtn', 'plnFormCard']],
-    'monthly-report': [['rpFormToggleBtn', 'rpFormCard']]
+    'monthly-report': [['rpFormToggleBtn', 'rpFormCard']],
+    'patrika-price': [['pkpFormToggleBtn', 'pkpFormCard']],
+    'patrika-dhajjo': [['pkdFormToggleBtn', 'pkdFormCard']],
+    'patrika-bill': [['pkbFormToggleBtn', 'pkbFormCard']],
+    'patrika-subscriber': [['pkgFormToggleBtn', 'pkgFormCard']],
+    'mosque-mission': [['mqFormToggleBtn', 'mqFormCard']],
+    'social-institution': [['siFormToggleBtn', 'siFormCard']]
   };
   }
 
@@ -436,6 +452,12 @@ document.addEventListener('DOMContentLoaded', function () {
       'manobik-sohayota': function () { _txnEnter_('ms'); },
       'sticker': function () { if (_stkApi_) { _stkApi_.reset(); _stkApi_.load(); } },
       'monthly-report': function () { rpReset_(); rpLoadList_(); },
+      'patrika-price': function () { pkLoadAll_(function () { pkpReset_(); pkpRenderList_(); }); },
+      'patrika-dhajjo': function () { pkLoadAll_(function () { pkdReset_(); pkdRenderList_(); }); },
+      'patrika-subscriber': function () { pkLoadAll_(function () { pkgReset_(); pkgRenderList_(); }, true); },
+      'patrika-bill': function () { pkLoadAll_(function () { pkbPopulate_(); pkbReset_(); pkbRenderList_(); }); },
+      'mosque-mission': function () { socReset_('mosque'); socLoad_('mosque'); },
+      'social-institution': function () { socReset_('institution'); socLoad_('institution'); },
       'porikolpona': function () { if (_plnApi_) { _plnApi_.reset(); _plnApi_.load(); } },
       'prakashona-talika': function () { resetPtForm_(); refreshTalika_(); },
       'prakashona-kroy': function () { resetPkForm(); loadPkList(); },
@@ -5569,6 +5591,1031 @@ document.addEventListener('DOMContentLoaded', function () {
     rpReset_();
   }
 
+
+
+  // ==================== সামাজিক প্রতিষ্ঠান: মসজিদ মিশন ও প্রতিষ্ঠান ====================
+  const SOC_CLASSES_ = ['প্রাথমিক বিদ্যালয়/ইবতেদায়ী মাদরাসা', 'জুনিয়র দাখিল/অষ্টম শ্রেণি', 'দাখিল/এসএসসি', 'আলিম/এইচএসসি', 'ফাযিল/ডিগ্রি', 'অনার্স', 'কামিল/মাস্টার্স', 'হিফজ', 'নূরানী', 'কিন্টারগার্ডেন'];
+  const SOC_CFG_ = {
+    mosque: {
+      prefix: 'mq', page: 'mosque-mission', title: 'মসজিদ তালিকা', formTitle: 'মসজিদ ফরম', listTitle: 'মসজিদ তালিকা', printTitle: 'মসজিদ তালিকা', rowTitle: 'মসজিদ',
+      icon: '🕌', formBtn: '➕ মসজিদ ফরম', saveLabel: 'মসজিদ',
+      batch: true, common: ['union', 'ward'], rowKeys: ['name', 'area', 'presidentName', 'presidentMobile', 'imamName', 'imamMobile'],
+      fields: [
+        { k: 'union', l: 'উপশাখা', t: 'upselect', req: true }, { k: 'ward', l: 'ওয়ার্ড', list: true },
+        { k: 'name', l: 'মসজিদের নাম', req: true }, { k: 'area', l: 'এরিয়া' },
+        { k: 'presidentName', l: 'সভাপতির নাম' }, { k: 'presidentMobile', l: 'মোবাইল নং', h: 'সভাপতির মোবাইল', t: 'tel' },
+        { k: 'imamName', l: 'ইমামের নাম' }, { k: 'imamMobile', l: 'মোবাইল নং', h: 'ইমামের মোবাইল', t: 'tel' }
+      ]
+    },
+    institution: {
+      prefix: 'si', page: 'social-institution', title: 'প্রতিষ্ঠান', formTitle: 'প্রতিষ্ঠান ফরম', listTitle: 'প্রতিষ্ঠান তালিকা', printTitle: 'প্রতিষ্ঠান তালিকা', rowTitle: 'প্রতিষ্ঠান', icon: '🏫', formBtn: '➕ প্রতিষ্ঠান ফরম', saveLabel: 'প্রতিষ্ঠান',
+      fields: [
+        { k: 'union', l: 'উপশাখা', t: 'upselect', req: true }, { k: 'ward', l: 'ওয়ার্ড', list: true }, { k: 'area', l: 'এরিয়া' },
+        { k: 'type', l: 'প্রতিষ্ঠান', t: 'select', opts: ['মাদরাসা', 'স্কুল', 'কলেজ'], req: true },
+        { k: 'name', l: 'প্রতিষ্ঠানের নাম', req: true },
+        { k: 'kind', l: 'ধরন', t: 'select', opts: ['সরকারি', 'বেসরকারি', 'এমপিও'], req: true },
+        { k: 'classes', l: 'ক্লাস', t: 'select', opts: SOC_CLASSES_ },
+        { k: 'headName', l: 'প্রধানের নাম' }, { k: 'headMobile', l: 'মোবাইল নং', h: 'প্রধানের মোবাইল', t: 'tel' }
+      ]
+    }
+  };
+  const _soc_ = { mosque: { list: [], editId: '', rows: [{}] }, institution: { list: [], editId: '', rows: [] } };
+
+  function socInjectCss_() {
+    if (document.getElementById('socCss')) return;
+    const st = document.createElement('style');
+    st.id = 'socCss';
+    st.textContent = '.soc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px 14px}.soc-grid .form-group{margin-bottom:0}.soc-grid .full{grid-column:1/-1}' +
+      '\n.soc-checks{display:flex;flex-wrap:wrap;gap:6px 16px}.soc-checks label{display:inline-flex;align-items:center;gap:5px;font-weight:400;margin:0;cursor:pointer}.soc-checks input{width:auto}' +
+      '\n.soc-modal{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:9998;display:flex;align-items:center;justify-content:center;padding:12px}' +
+      '\n.soc-box{background:#fff;border-radius:10px;padding:18px 20px;width:min(94vw,440px);max-height:92vh;overflow:auto;box-shadow:0 6px 30px rgba(0,0,0,.3)}.soc-box h3{margin:0 0 12px}' +
+      '\n.soc-radios{display:flex;gap:18px;flex-wrap:wrap}.soc-radios label{display:inline-flex;align-items:center;gap:5px;font-weight:400;margin:0}.soc-radios input{width:auto}' +
+      '\n.soc-actions{display:flex;gap:10px;margin-top:14px}' +
+      '\n.soc-rowbox{border:1px solid #dfe8e2;border-radius:8px;padding:10px 12px;margin:10px 0;background:#fafcfb}.soc-rowno{font-weight:700;color:#0d5c3a;margin-bottom:6px}' +
+      '\n.soc-rowgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 12px}.soc-rowgrid .form-group{margin-bottom:0}';
+    document.head.appendChild(st);
+  }
+
+  function socFieldHtml_(p, f) {
+    const id = p + '-f-' + f.k;
+    let ctl;
+    if (f.t === 'upselect') {
+      ctl = '<select id="' + id + '"><option value="">নির্বাচন করুন</option></select>';
+    } else if (f.t === 'select') {
+      ctl = '<select id="' + id + '"><option value="">নির্বাচন করুন</option>' + f.opts.map(function (o) { return '<option value="' + escapeHtml(o) + '">' + escapeHtml(o) + '</option>'; }).join('') + '</select>';
+    } else if (f.t === 'checks') {
+      ctl = '<div class="soc-checks" id="' + id + '">' + f.opts.map(function (o) { return '<label><input type="checkbox" value="' + escapeHtml(o) + '"> ' + escapeHtml(o) + '</label>'; }).join('') + '</div>';
+    } else {
+      ctl = '<input type="text"' + (f.t === 'tel' ? ' inputmode="tel"' : '') + ' id="' + id + '"' + (f.list ? ' list="' + p + '-dl-' + f.k + '"' : '') + ' placeholder="' + escapeHtml(f.l) + '" autocomplete="off">' +
+        (f.list ? '<datalist id="' + p + '-dl-' + f.k + '"></datalist>' : '');
+    }
+    return '<div class="form-group' + (f.full ? ' full' : '') + '"><label>' + escapeHtml(f.l) + (f.req ? ' <span style="color:#c0392b">*</span>' : '') + '</label>' + ctl + '</div>';
+  }
+
+  // ব্যাচ ফরম (মসজিদ): উপশাখা, ওয়ার্ড, সংখ্যা + সংখ্যা অনুযায়ী সারি
+  function socFormBodyHtml_(cfg) {
+    const p = cfg.prefix;
+    if (!cfg.batch) return '<div class="soc-grid">' + cfg.fields.map(function (f) { return socFieldHtml_(p, f); }).join('') + '</div>';
+    const common = cfg.fields.filter(function (f) { return cfg.common.indexOf(f.k) !== -1; });
+    return '<div class="soc-grid">' + common.map(function (f) { return socFieldHtml_(p, f); }).join('') +
+      '<div class="form-group"><label>সংখ্যা</label><input type="number" id="' + p + '-count" min="1" max="100" step="1" value="1" inputmode="numeric"></div></div>' +
+      '<div id="' + p + 'Rows"></div>';
+  }
+
+  function socRowsRender_(kind) {
+    const cfg = SOC_CFG_[kind], p = cfg.prefix, st = _soc_[kind], box = document.getElementById(p + 'Rows');
+    if (!box) return;
+    const fields = cfg.fields.filter(function (f) { return cfg.rowKeys.indexOf(f.k) !== -1; });
+    box.innerHTML = st.rows.map(function (row, i) {
+      return '<div class="soc-rowbox"><div class="soc-rowno">' + escapeHtml(cfg.rowTitle) + ' ' + toBnNumber(i + 1) + '</div><div class="soc-rowgrid">' +
+        fields.map(function (f) {
+          return '<div class="form-group"><label>' + escapeHtml(f.l) + (f.req ? ' <span style="color:#c0392b">*</span>' : '') + '</label>' +
+            '<input type="text"' + (f.t === 'tel' ? ' inputmode="tel"' : '') + ' data-r="' + i + '" data-k="' + f.k + '" value="' + escapeHtml(row[f.k] || '') + '" placeholder="' + escapeHtml(f.l) + '" autocomplete="off"></div>';
+        }).join('') + '</div></div>';
+    }).join('');
+  }
+
+  function socSetCount_(kind, n) {
+    const st = _soc_[kind];
+    n = Math.max(1, Math.min(100, n));
+    while (st.rows.length < n) st.rows.push({});
+    if (st.rows.length > n) st.rows.length = n;
+    socRowsRender_(kind);
+  }
+
+  function initSocial_() {
+    socInjectCss_();
+    Object.keys(SOC_CFG_).forEach(function (kind) {
+      const cfg = SOC_CFG_[kind], p = cfg.prefix;
+      const sec = document.getElementById('page-' + cfg.page);
+      sec.innerHTML =
+        '<div class="page-header-row"><h2 class="page-title">' + cfg.icon + ' ' + escapeHtml(cfg.title) + '</h2>' +
+        '<div class="page-actions"><button type="button" class="btn btn-outline toggle-btn" id="' + p + 'FormToggleBtn">' + escapeHtml(cfg.formBtn) + '</button></div></div>' +
+        '<div class="card" id="' + p + 'FormCard" style="display:none; margin-bottom:20px;"><h3 class="sub-title">' + escapeHtml(cfg.formTitle) + '</h3>' + socFormBodyHtml_(cfg) +
+        '<div class="form-actions"><button type="button" class="btn btn-primary" id="' + p + 'SaveBtn">💾 সংরক্ষণ</button> <button type="button" class="btn btn-secondary" id="' + p + 'ResetBtn">✖ বাতিল</button></div></div>' +
+        '<div class="card list-card" id="' + p + 'ListCard" style="margin-top:0;"><div class="list-head" style="flex-wrap:wrap; gap:10px;">' +
+        '<h3 class="sub-title" style="margin:0;">' + escapeHtml(cfg.listTitle) + ' <span id="' + p + 'Count" style="font-weight:400;color:#666;font-size:13px;"></span></h3>' +
+        '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;"><input type="text" id="' + p + 'Search" placeholder="🔍 সার্চ করুন..." autocomplete="off" style="width:auto; min-width:200px; max-width:260px;">' +
+        '<button type="button" class="btn btn-outline btn-sm" id="' + p + 'PrintBtn">🖨️ প্রিন্ট</button></div></div>' +
+        '<div id="' + p + 'List" class="list-scroll compact"><div class="no-result">লোড হচ্ছে...</div></div></div>';
+      document.getElementById(p + 'SaveBtn').addEventListener('click', function () { socSave_(kind); });
+      document.getElementById(p + 'ResetBtn').addEventListener('click', function () { socReset_(kind); setFormCardOpen_(p + 'FormCard', p + 'FormToggleBtn', false, false); });
+      if (cfg.batch) {
+        document.getElementById(p + '-count').addEventListener('input', function () {
+          const n = parseInt(toEnglishDigits(this.value), 10);
+          if (n > 0) socSetCount_(kind, n);
+        });
+        document.getElementById(p + 'Rows').addEventListener('input', function (e) {
+          const el = e.target, i = el.getAttribute && el.getAttribute('data-r');
+          if (i !== null && i !== undefined) _soc_[kind].rows[parseInt(i, 10)][el.getAttribute('data-k')] = el.value;
+        });
+      }
+      document.getElementById(p + 'Search').addEventListener('input', function () { socRender_(kind); });
+      document.getElementById(p + 'PrintBtn').addEventListener('click', function () { socOpenPrint_(kind); });
+    });
+  }
+
+  // মূল শাখার উপশাখাগুলো (অটো) থেকে সিলেক্ট; আগের ডাটার নাম তালিকায় না থাকলেও যোগ হয়
+  function socFillUp_(kind, extra) {
+    const p = SOC_CFG_[kind].prefix, sel = document.getElementById(p + '-f-union');
+    if (!sel) return;
+    const cur = extra || sel.value;
+    const names = _upashakhaList.map(function (u) { return u.name; });
+    if (cur && names.indexOf(cur) === -1) names.push(cur);
+    sel.innerHTML = '<option value="">নির্বাচন করুন</option>' + names.map(function (n) { return '<option value="' + escapeHtml(n) + '">' + escapeHtml(n) + '</option>'; }).join('');
+    sel.value = cur || '';
+  }
+
+  function socReset_(kind) {
+    const cfg = SOC_CFG_[kind], p = cfg.prefix;
+    socFillUp_(kind, '');
+    _soc_[kind].editId = '';
+    if (cfg.batch) {
+      _soc_[kind].rows = [{}];
+      document.getElementById(p + '-count').value = 1;
+      document.getElementById(p + '-count').disabled = false;
+      socRowsRender_(kind);
+    }
+    cfg.fields.forEach(function (f) {
+      if (cfg.batch && cfg.rowKeys.indexOf(f.k) !== -1) return;
+      const el = document.getElementById(p + '-f-' + f.k);
+      if (f.t === 'checks') el.querySelectorAll('input').forEach(function (c) { c.checked = false; });
+      else el.value = '';
+    });
+    document.getElementById(p + 'SaveBtn').textContent = '💾 সংরক্ষণ';
+  }
+
+  function socValues_(kind) {
+    const cfg = SOC_CFG_[kind], p = cfg.prefix, v = {};
+    cfg.fields.forEach(function (f) {
+      const el = document.getElementById(p + '-f-' + f.k);
+      if (f.t === 'checks') v[f.k] = Array.prototype.filter.call(el.querySelectorAll('input'), function (c) { return c.checked; }).map(function (c) { return c.value; }).join(', ');
+      else v[f.k] = el.value.trim();
+    });
+    return v;
+  }
+
+  function socLoad_(kind) {
+    const p = SOC_CFG_[kind].prefix;
+    const box = document.getElementById(p + 'List');
+    box.innerHTML = '<div class="no-result">লোড হচ্ছে...</div>';
+    google.script.run
+      .withSuccessHandler(function (res) {
+        _soc_[kind].list = (res && res.success && res.data) ? res.data : [];
+        socRender_(kind);
+      })
+      .withFailureHandler(function () { box.innerHTML = '<div class="no-result">লোড করতে সমস্যা হয়েছে</div>'; })
+      .getSocialList(kind);
+  }
+
+  function socUniq_(list, k) {
+    const out = [];
+    list.forEach(function (r) { const v = String(r[k] || '').trim(); if (v && out.indexOf(v) === -1) out.push(v); });
+    return out.sort(function (a, b) { return a.localeCompare(b, 'bn'); });
+  }
+
+  function socRender_(kind) {
+    const cfg = SOC_CFG_[kind], p = cfg.prefix, st = _soc_[kind];
+    socFillUp_(kind);
+    // ওয়ার্ডের পরামর্শ তালিকা
+    ['ward'].forEach(function (k) {
+      const dl = document.getElementById(p + '-dl-' + k);
+      if (dl) dl.innerHTML = socUniq_(st.list, k).map(function (v) { return '<option value="' + escapeHtml(v) + '"></option>'; }).join('');
+    });
+    const q = document.getElementById(p + 'Search').value.trim().toLowerCase();
+    const rows = st.list.filter(function (r) {
+      if (!q) return true;
+      return cfg.fields.some(function (f) { return String(r[f.k] || '').toLowerCase().indexOf(q) !== -1; });
+    });
+    const box = document.getElementById(p + 'List');
+    document.getElementById(p + 'Count').textContent = rows.length ? '(মোট ' + toBnNumber(rows.length) + 'টি)' : '';
+    if (!rows.length) { box.innerHTML = '<div class="no-result">কোনো তথ্য নেই</div>'; return; }
+    let html = '<table class="dhajjo-table"><thead><tr><th>ক্রম</th>' + cfg.fields.map(function (f) { return '<th>' + escapeHtml(f.h || f.l) + '</th>'; }).join('') + '<th>অ্যাকশন</th></tr></thead><tbody>';
+    rows.forEach(function (r, i) {
+      html += '<tr><td>' + toBnNumber(i + 1) + '</td>' + cfg.fields.map(function (f) { return '<td>' + escapeHtml(r[f.k] || '—') + '</td>'; }).join('') +
+        '<td style="white-space:nowrap"><button type="button" class="icon-btn" data-act="edit" data-idx="' + i + '" title="এডিট" aria-label="এডিট">✏️</button> ' +
+        '<button type="button" class="icon-btn" data-act="print" data-idx="' + i + '" title="প্রিন্ট" aria-label="প্রিন্ট">🖨️</button> ' +
+        '<button type="button" class="icon-btn" data-act="delete" data-idx="' + i + '" title="ডিলেট" aria-label="ডিলেট">🗑️</button></td></tr>';
+    });
+    box.innerHTML = html + '</tbody></table>';
+    bindRowActions_(box, rows, {
+      edit: function (r) { socEdit_(kind, r); },
+      print: function (r) { socPrintRow_(kind, r); },
+      delete: function (r) { socDelete_(kind, r); }
+    });
+  }
+
+  function socSaveBatch_(kind) {
+    const cfg = SOC_CFG_[kind], p = cfg.prefix, st = _soc_[kind];
+    const common = {};
+    cfg.common.forEach(function (k) { common[k] = document.getElementById(p + '-f-' + k).value.trim(); });
+    if (!common.union) { showToast('অনুগ্রহ করে "' + cfg.fields[0].l + '" নির্বাচন করুন', 'error'); return; }
+    const clean = function (row) { const o = {}; cfg.rowKeys.forEach(function (k) { o[k] = String(row[k] || '').trim(); }); return o; };
+    const btn = document.getElementById(p + 'SaveBtn');
+    const done = function (res) {
+      btn.disabled = false;
+      if (res.success) {
+        showToast(res.message, 'success');
+        socReset_(kind);
+        setFormCardOpen_(p + 'FormCard', p + 'FormToggleBtn', false, false);
+        socLoad_(kind);
+      } else showToast('সমস্যা হয়েছে: ' + res.error, 'error');
+    };
+    const fail = function (err) { btn.disabled = false; showToast('সমস্যা হয়েছে: ' + err.message, 'error'); };
+    if (st.editId) {
+      const row = clean(st.rows[0] || {});
+      if (!row.name) { showToast('অনুগ্রহ করে "' + cfg.rowTitle + 'র নাম" লিখুন', 'error'); return; }
+      btn.disabled = true;
+      google.script.run.withSuccessHandler(done).withFailureHandler(fail).saveSocial(kind, Object.assign({ id: st.editId }, common, row));
+      return;
+    }
+    const rows = st.rows.map(clean).filter(function (r) { return r.name; });
+    if (!rows.length) { showToast('অন্তত একটি ' + cfg.rowTitle + 'র নাম লিখুন', 'error'); return; }
+    btn.disabled = true;
+    google.script.run.withSuccessHandler(done).withFailureHandler(fail).saveSocialBatch(kind, common, rows);
+  }
+
+  function socSave_(kind) {
+    const cfg = SOC_CFG_[kind], p = cfg.prefix, st = _soc_[kind];
+    if (cfg.batch) { socSaveBatch_(kind); return; }
+    const v = socValues_(kind);
+    for (let i = 0; i < cfg.fields.length; i++) {
+      const f = cfg.fields[i];
+      if (f.req && !v[f.k]) { showToast('অনুগ্রহ করে "' + f.l + '" দিন', 'error'); return; }
+    }
+    const btn = document.getElementById(p + 'SaveBtn');
+    btn.disabled = true;
+    google.script.run
+      .withSuccessHandler(function (res) {
+        btn.disabled = false;
+        if (res.success) {
+          showToast(res.message, 'success');
+          socReset_(kind);
+          setFormCardOpen_(p + 'FormCard', p + 'FormToggleBtn', false, false);
+          socLoad_(kind);
+        } else showToast('সমস্যা হয়েছে: ' + res.error, 'error');
+      })
+      .withFailureHandler(function (err) { btn.disabled = false; showToast('সমস্যা হয়েছে: ' + err.message, 'error'); })
+      .saveSocial(kind, Object.assign({ id: st.editId }, v));
+  }
+
+  function socEdit_(kind, r) {
+    const cfg = SOC_CFG_[kind], p = cfg.prefix;
+    socReset_(kind);
+    _soc_[kind].editId = r.id;
+    if (cfg.batch) {
+      const row = {}; cfg.rowKeys.forEach(function (k) { row[k] = r[k] || ''; });
+      _soc_[kind].rows = [row];
+      document.getElementById(p + '-count').value = 1;
+      document.getElementById(p + '-count').disabled = true;
+      socRowsRender_(kind);
+    }
+    cfg.fields.forEach(function (f) {
+      if (cfg.batch && cfg.rowKeys.indexOf(f.k) !== -1) return;
+      const el = document.getElementById(p + '-f-' + f.k);
+      if (f.t === 'checks') {
+        const have = String(r[f.k] || '').split(',').map(function (s) { return s.trim(); });
+        el.querySelectorAll('input').forEach(function (c) { c.checked = have.indexOf(c.value) !== -1; });
+      } else if (f.t === 'upselect') {
+        socFillUp_(kind, r[f.k] || '');
+      } else {
+        if (f.t === 'select' && r[f.k] && !Array.prototype.some.call(el.options, function (o) { return o.value === r[f.k]; })) {
+          const o = document.createElement('option'); o.value = r[f.k]; o.textContent = r[f.k]; el.appendChild(o);
+        }
+        el.value = r[f.k] || '';
+      }
+    });
+    document.getElementById(p + 'SaveBtn').textContent = '🔄 আপডেট';
+    setFormCardOpen_(p + 'FormCard', p + 'FormToggleBtn', true, true);
+  }
+
+  function socDelete_(kind, r) {
+    if (!confirm('আপনি কি নিশ্চিত "' + (r.name || '') + '" মুছে ফেলতে চান?')) return;
+    google.script.run
+      .withSuccessHandler(function (res) {
+        if (res.success) { showToast(res.message, 'success'); if (_soc_[kind].editId === r.id) socReset_(kind); socLoad_(kind); }
+        else showToast('সমস্যা হয়েছে: ' + res.error, 'error');
+      })
+      .withFailureHandler(function (err) { showToast('সমস্যা হয়েছে: ' + err.message, 'error'); })
+      .deleteSocial(kind, r.id);
+  }
+
+  // একটি সারির বিস্তারিত প্রিন্ট
+  function socPrintRow_(kind, r) {
+    const cfg = SOC_CFG_[kind];
+    printOfficialList_(cfg.rowTitle + ' — ' + (r.name || ''), '', ['বিষয়', 'তথ্য'],
+      cfg.fields.map(function (f) { return [f.l === 'মোবাইল নং' ? f.h : f.l, r[f.k] || '—']; }), '');
+  }
+
+  // প্রিন্ট পপআপ: ইউনিয়ন ভিত্তিক / ওয়ার্ড ভিত্তিক (প্রতিষ্ঠানে প্রতিষ্ঠান, ধরন ও ক্লাস ফিল্টারসহ)
+  function socOpenPrint_(kind) {
+    const cfg = SOC_CFG_[kind], st = _soc_[kind];
+    if (!st.list.length) { showToast('প্রিন্ট করার মতো কোনো তথ্য নেই', 'error'); return; }
+    const old = document.getElementById('socModal'); if (old) old.remove();
+    const opt = function (arr, first) { return '<option value="">' + first + '</option>' + arr.map(function (o) { return '<option value="' + escapeHtml(o) + '">' + escapeHtml(o) + '</option>'; }).join(''); };
+    const fld = function (label, id, inner, extra) { return '<div class="form-group"' + (extra || '') + '><label>' + label + '</label><select id="' + id + '">' + inner + '</select></div>'; };
+    let extra = '';
+    if (kind === 'institution') {
+      extra = fld('প্রতিষ্ঠান', 'socFType', opt(['মাদরাসা', 'স্কুল', 'কলেজ'], 'সকল')) + fld('ধরন', 'socFKind', opt(['সরকারি', 'বেসরকারি', 'এমপিও'], 'সকল')) + fld('ক্লাস', 'socFClass', opt(SOC_CLASSES_, 'সকল'));
+    }
+    const ov = document.createElement('div');
+    ov.id = 'socModal'; ov.className = 'soc-modal';
+    ov.innerHTML = '<div class="soc-box"><h3>🖨️ ' + escapeHtml(cfg.title) + ' প্রিন্ট</h3>' + extra +
+      '<div class="form-group"><label>প্রিন্টের ধরন</label><div class="soc-radios"><label><input type="radio" name="socMode" value="union" checked> ' + escapeHtml(_upName_) + ' ভিত্তিক</label>' +
+      '<label><input type="radio" name="socMode" value="ward"> ওয়ার্ড ভিত্তিক</label></div></div>' +
+      fld(escapeHtml(_upName_), 'socUnion', opt(socUniq_(st.list, 'union'), 'নির্বাচন করুন')) +
+      fld('ওয়ার্ড', 'socWard', '<option value="">নির্বাচন করুন</option>', ' id="socWardWrap" style="display:none"') +
+      '<div class="soc-actions"><button type="button" class="btn btn-primary" id="socDoPrint">🖨️ প্রিন্ট</button><button type="button" class="btn btn-secondary" id="socClose">✖ বন্ধ</button></div></div>';
+    document.body.appendChild(ov);
+    const $ = function (id) { return document.getElementById(id); };
+    const mode = function () { return ov.querySelector('input[name="socMode"]:checked').value; };
+    const close = function () { ov.remove(); };
+    const fillWards = function () {
+      const u = $('socUnion').value;
+      const wards = socUniq_(st.list.filter(function (r) { return r.union === u; }), 'ward');
+      $('socWard').innerHTML = opt(wards, 'নির্বাচন করুন');
+    };
+    ov.querySelectorAll('input[name="socMode"]').forEach(function (r) {
+      r.addEventListener('change', function () { $('socWardWrap').style.display = mode() === 'ward' ? '' : 'none'; if (mode() === 'ward') fillWards(); });
+    });
+    $('socUnion').addEventListener('change', function () { if (mode() === 'ward') fillWards(); });
+    $('socClose').addEventListener('click', close);
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    $('socDoPrint').addEventListener('click', function () {
+      const union = $('socUnion').value, ward = mode() === 'ward' ? $('socWard').value : '';
+      if (!union) { showToast(_upName_ + ' সিলেক্ট করুন', 'error'); return; }
+      if (mode() === 'ward' && !ward) { showToast('ওয়ার্ড সিলেক্ট করুন', 'error'); return; }
+      const fType = kind === 'institution' ? $('socFType').value : '', fKind = kind === 'institution' ? $('socFKind').value : '', fClass = kind === 'institution' ? $('socFClass').value : '';
+      const rows = st.list.filter(function (r) {
+        if (r.union !== union) return false;
+        if (ward && r.ward !== ward) return false;
+        if (fType && r.type !== fType) return false;
+        if (fKind && r.kind !== fKind) return false;
+        if (fClass && String(r.classes || '').split(',').map(function (s) { return s.trim(); }).indexOf(fClass) === -1) return false;
+        return true;
+      });
+      if (!rows.length) { showToast('এই নির্বাচনে কোনো তথ্য নেই', 'error'); return; }
+      const cols = cfg.fields.filter(function (f) { return f.k !== 'union' && !(ward && f.k === 'ward'); });
+      const meta = [_upName_ + ': ' + union].concat(ward ? ['ওয়ার্ড: ' + ward] : [], fType ? ['প্রতিষ্ঠান: ' + fType] : [], fKind ? ['ধরন: ' + fKind] : [], fClass ? ['ক্লাস: ' + fClass] : []).join(' | ');
+      close();
+      printOfficialList_(cfg.printTitle, meta, ['ক্রম'].concat(cols.map(function (f) { return f.h || f.l; })),
+        rows.map(function (r, i) { return [toBnNumber(i + 1)].concat(cols.map(function (f) { return r[f.k] || '—'; })); }),
+        'মোট: ' + toBnNumber(rows.length) + 'টি');
+    });
+  }
+
+
+  // ==================== পত্রিকা: মূল্য নির্ধারণ / শাখা ভিত্তিক ধার্য্য / পত্রিকা বিল ====================
+  const PK_DEFAULTS_ = ['সোনার বাংলা', 'সংগ্রাম', 'মাসিক পৃথিবী'];
+  const _pk_ = { prices: [], dhajjo: [], bills: [], subs: [] };
+
+  function pkNum_(v) { const n = parseFloat(toEnglishDigits(String(v == null ? '' : v)).replace(/,/g, '')); return isNaN(n) ? 0 : n; }
+  function pkR_(n) { return Math.round(n * 100) / 100; }
+  function pkF_(n) { return toBnNumber(String(pkR_(n))); }
+  function pk$(id) { return document.getElementById(id); }
+  function pkSortedBills_() {
+    return _pk_.bills.slice().sort(function (a, b) {
+      return (pkNum_(b.year) - pkNum_(a.year)) || (RP_MONTHS_.indexOf(b.month) - RP_MONTHS_.indexOf(a.month));
+    });
+  }
+
+  function pkLoadAll_(cb, withSubs) {
+    let left = withSubs ? 4 : 3;
+    const done = function () { left--; if (left === 0 && cb) cb(); };
+    const grab = function (key, fn) {
+      google.script.run
+        .withSuccessHandler(function (r) { _pk_[key] = (r && r.success && r.data) ? r.data : []; done(); })
+        .withFailureHandler(function () { done(); })[fn]();
+    };
+    grab('prices', 'getPatrikaPrices'); grab('dhajjo', 'getPatrikaDhajjoList'); grab('bills', 'getPatrikaBillList');
+    if (withSubs) grab('subs', 'getPatrikaSubscribers');
+  }
+
+  function pkInjectCss_() {
+    if (document.getElementById('pkCss')) return;
+    const st = document.createElement('style');
+    st.id = 'pkCss';
+    st.textContent = '.pk-in{width:86px;text-align:center;padding:4px 6px}.pk-sub{display:block;font-size:10px;color:#777;font-weight:400}' +
+      '\n.pk-tbl th,.pk-tbl td{white-space:nowrap;text-align:center}.pk-tbl td:first-child,.pk-tbl th:first-child{text-align:left}.pk-tbl tfoot td{font-weight:700;background:#f2f7f4}' +
+      '\n.pk-row{display:grid;grid-template-columns:minmax(0,240px) 130px auto;gap:8px;margin-bottom:8px;align-items:center;max-width:460px}.pk-row input{width:100%;box-sizing:border-box}.pk-note{padding:12px;color:#666;background:#fafafa;border:1px dashed #ccc;border-radius:6px}' +
+      '\n.pk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 14px;margin-bottom:12px}.pk-grid .form-group{margin-bottom:0}';
+    document.head.appendChild(st);
+  }
+
+  function pkHeader_(title, icon, btnId, btnText) {
+    return '<div class="page-header-row"><h2 class="page-title">' + icon + ' ' + title + '</h2><div class="page-actions"><button type="button" class="btn btn-outline toggle-btn" id="' + btnId + '">' + btnText + '</button></div></div>';
+  }
+
+  function initPatrika_() {
+    pkInjectCss_();
+    pkInitPrice_(); pkInitDhajjo_(); pkInitBill_(); pkInitSub_();
+  }
+
+  // ---------------- ১) মূল্য নির্ধারণ ----------------
+  let _pkpRows = [], _pkpEditId = '';
+
+  function pkInitPrice_() {
+    pk$('page-patrika-price').innerHTML = pkHeader_('মূল্য নির্ধারণ', '💰', 'pkpFormToggleBtn', '➕ মূল্য নির্ধারণ ফরম') +
+      '<div class="card" id="pkpFormCard" style="display:none; margin-bottom:20px;"><h3 class="sub-title">মূল্য নির্ধারণ ফরম <small style="font-weight:400;color:#777">(প্রতি কপির মূল্য, টাকা)</small></h3>' +
+      '<div id="pkpRows"></div><button type="button" class="btn btn-outline btn-sm" id="pkpAddBtn">➕ আরো যোগ করুন</button>' +
+      '<div class="form-actions" style="margin-top:12px"><button type="button" class="btn btn-primary" id="pkpSaveBtn">💾 সংরক্ষণ</button> <button type="button" class="btn btn-secondary" id="pkpCancelBtn">✖ বাতিল</button></div></div>' +
+      '<div class="card list-card" id="pkpListCard" style="margin-top:0;"><div class="list-head"><h3 class="sub-title" style="margin:0;">পত্রিকার মূল্য তালিকা</h3>' +
+      '<button type="button" class="btn btn-outline btn-sm" id="pkpPrintBtn">🖨️ প্রিন্ট</button></div><div id="pkpList" class="list-scroll compact"></div></div>';
+    pk$('pkpAddBtn').addEventListener('click', function () { _pkpRows.push({ name: '', price: '' }); pkpRenderRows_(); });
+    pk$('pkpSaveBtn').addEventListener('click', pkpSave_);
+    pk$('pkpCancelBtn').addEventListener('click', function () { pkpReset_(); setFormCardOpen_('pkpFormCard', 'pkpFormToggleBtn', false, false); });
+    pk$('pkpPrintBtn').addEventListener('click', function () { pkpPrint_(_pk_.prices); });
+  }
+
+  function pkpReset_() {
+    _pkpEditId = '';
+    const src = _pk_.prices.length ? _pk_.prices.map(function (p) { return { name: p.name, price: p.price }; }) : PK_DEFAULTS_.map(function (n) { return { name: n, price: '' }; });
+    _pkpRows = src;
+    pk$('pkpAddBtn').style.display = '';
+    pk$('pkpSaveBtn').textContent = '💾 সংরক্ষণ';
+    pkpRenderRows_();
+  }
+
+  function pkpRenderRows_() {
+    const box = pk$('pkpRows');
+    box.innerHTML = _pkpRows.map(function (r, i) {
+      return '<div class="pk-row"><input type="text" data-i="' + i + '" data-f="name" placeholder="পত্রিকার নাম" value="' + escapeHtml(r.name) + '">' +
+        '<input type="number" min="0" step="any" data-i="' + i + '" data-f="price" placeholder="মূল্য (টাকা)" value="' + escapeHtml(String(r.price)) + '">' +
+        (_pkpEditId ? '<span></span>' : '<button type="button" class="btn btn-danger btn-sm" data-rm="' + i + '" title="সরান">✕</button>') + '</div>';
+    }).join('');
+    box.querySelectorAll('input').forEach(function (el) {
+      el.addEventListener('input', function () { _pkpRows[parseInt(el.getAttribute('data-i'), 10)][el.getAttribute('data-f')] = el.value; });
+    });
+    box.querySelectorAll('[data-rm]').forEach(function (b) {
+      b.addEventListener('click', function () { _pkpRows.splice(parseInt(b.getAttribute('data-rm'), 10), 1); if (!_pkpRows.length) _pkpRows.push({ name: '', price: '' }); pkpRenderRows_(); });
+    });
+  }
+
+  function pkpSave_() {
+    const rows = _pkpRows.map(function (r) { return { name: String(r.name || '').trim(), price: r.price }; }).filter(function (r) { return r.name; });
+    if (!rows.length) { showToast('অনুগ্রহ করে পত্রিকার নাম দিন', 'error'); return; }
+    for (let i = 0; i < rows.length; i++) {
+      if (String(rows[i].price).trim() === '' || pkNum_(rows[i].price) < 0) { showToast('"' + rows[i].name + '" এর মূল্য দিন', 'error'); return; }
+      rows[i].price = pkNum_(rows[i].price);
+    }
+    const btn = pk$('pkpSaveBtn'); btn.disabled = true;
+    google.script.run
+      .withSuccessHandler(function (res) {
+        btn.disabled = false;
+        if (!res.success) { showToast('সমস্যা হয়েছে: ' + res.error, 'error'); return; }
+        showToast(res.message, 'success');
+        setFormCardOpen_('pkpFormCard', 'pkpFormToggleBtn', false, false);
+        pkLoadAll_(function () { pkpReset_(); pkpRenderList_(); });
+      })
+      .withFailureHandler(function (err) { btn.disabled = false; showToast('সমস্যা হয়েছে: ' + err.message, 'error'); })
+      .savePatrikaPrices(rows, _pkpEditId);
+  }
+
+  function pkpRenderList_() {
+    const box = pk$('pkpList');
+    if (!_pk_.prices.length) { box.innerHTML = '<div class="no-result">কোনো পত্রিকা নেই — ফরম থেকে মূল্য নির্ধারণ করুন</div>'; return; }
+    let html = '<table class="dhajjo-table"><thead><tr><th>ক্রম</th><th>পত্রিকার নাম</th><th>মূল্য (প্রতি কপি)</th><th>অ্যাকশন</th></tr></thead><tbody>';
+    _pk_.prices.forEach(function (p, i) {
+      html += '<tr><td>' + toBnNumber(i + 1) + '</td><td>' + escapeHtml(p.name) + '</td><td>' + pkF_(p.price) + ' টাকা</td>' +
+        '<td><button type="button" class="icon-btn" data-act="edit" data-idx="' + i + '" title="এডিট">✏️</button> <button type="button" class="icon-btn" data-act="print" data-idx="' + i + '" title="প্রিন্ট">🖨️</button> <button type="button" class="icon-btn" data-act="delete" data-idx="' + i + '" title="ডিলেট">🗑️</button></td></tr>';
+    });
+    box.innerHTML = html + '</tbody></table>';
+    bindRowActions_(box, _pk_.prices, {
+      edit: function (p) {
+        _pkpEditId = p.id; _pkpRows = [{ name: p.name, price: p.price }];
+        pk$('pkpAddBtn').style.display = 'none'; pk$('pkpSaveBtn').textContent = '🔄 আপডেট';
+        pkpRenderRows_(); setFormCardOpen_('pkpFormCard', 'pkpFormToggleBtn', true, true);
+      },
+      print: function (p) { pkpPrint_([p]); },
+      delete: function (p) {
+        if (!confirm('"' + p.name + '" মুছে ফেলতে চান?')) return;
+        google.script.run.withSuccessHandler(function (res) {
+          if (res.success) { showToast(res.message, 'success'); pkLoadAll_(function () { pkpReset_(); pkpRenderList_(); }); } else showToast('সমস্যা হয়েছে: ' + res.error, 'error');
+        }).withFailureHandler(function (err) { showToast('সমস্যা হয়েছে: ' + err.message, 'error'); }).deletePatrikaPrice(p.id);
+      }
+    });
+  }
+
+  function pkpPrint_(list) {
+    if (!list.length) { showToast('প্রিন্ট করার মতো তথ্য নেই', 'error'); return; }
+    printOfficialList_('পত্রিকার মূল্য তালিকা', '', ['ক্রম', 'পত্রিকার নাম', 'মূল্য (প্রতি কপি, টাকা)'],
+      list.map(function (p, i) { return [toBnNumber(i + 1), p.name, pkF_(p.price)]; }), '');
+  }
+
+  // ---------------- ২) শাখা ভিত্তিক ধার্য্য ----------------
+  let _pkdEditId = '';
+
+  function pkInitDhajjo_() {
+    pk$('page-patrika-dhajjo').innerHTML = pkHeader_('শাখা ভিত্তিক ধার্য্য', '📋', 'pkdFormToggleBtn', '➕ ধার্য্য ফরম') +
+      '<div class="card" id="pkdFormCard" style="display:none; margin-bottom:20px;"><h3 class="sub-title">শাখা ভিত্তিক ধার্য্য ফরম <small style="font-weight:400;color:#777">(কপি সংখ্যা)</small></h3>' +
+      '<div class="pk-grid"><div class="form-group"><label>সাল</label><input type="number" id="pkd-year" min="1990" max="2200" placeholder="যেমন: ২০২৬" inputmode="numeric"></div></div>' +
+      '<div id="pkdMatrix" class="list-scroll"><div class="pk-note">সাল লিখুন — সব উপশাখা ও পত্রিকার নাম লোড হবে</div></div>' +
+      '<div class="form-actions" style="margin-top:12px"><button type="button" class="btn btn-primary" id="pkdSaveBtn">💾 সংরক্ষণ</button> <button type="button" class="btn btn-secondary" id="pkdCancelBtn">✖ বাতিল</button></div></div>' +
+      '<div class="card list-card" id="pkdListCard" style="margin-top:0;"><div class="list-head"><h3 class="sub-title" style="margin:0;">ধার্য্য তালিকা</h3></div><div id="pkdList" class="list-scroll compact"></div></div>';
+    pk$('pkd-year').addEventListener('input', pkdBuild_);
+    pk$('pkdSaveBtn').addEventListener('click', pkdSave_);
+    pk$('pkdCancelBtn').addEventListener('click', function () { pkdReset_(); setFormCardOpen_('pkdFormCard', 'pkdFormToggleBtn', false, false); });
+  }
+
+  function pkdReset_() {
+    _pkdEditId = '';
+    pk$('pkd-year').value = '';
+    pk$('pkdMatrix').innerHTML = '<div class="pk-note">সাল লিখুন — সব উপশাখা ও পত্রিকার নাম লোড হবে</div>';
+    pk$('pkdSaveBtn').textContent = '💾 সংরক্ষণ';
+  }
+
+  function pkdBuild_() {
+    const box = pk$('pkdMatrix');
+    const y = parseInt(pk$('pkd-year').value, 10);
+    if (!y || y < 1990 || y > 2200) { box.innerHTML = '<div class="pk-note">সাল লিখুন — সব উপশাখা ও পত্রিকার নাম লোড হবে</div>'; return; }
+    const papers = _pk_.prices, ups = _upashakhaList;
+    if (!papers.length) { box.innerHTML = '<div class="pk-note">আগে "মূল্য নির্ধারণ" ফরমে পত্রিকা যোগ করুন</div>'; return; }
+    if (!ups.length) { box.innerHTML = '<div class="pk-note">কোনো উপশাখা নেই</div>'; return; }
+    const ex = _pk_.dhajjo.find(function (d) { return parseInt(d.year, 10) === y; });
+    _pkdEditId = ex ? ex.id : '';
+    pk$('pkdSaveBtn').textContent = ex ? '🔄 আপডেট' : '💾 সংরক্ষণ';
+    const vals = (ex && ex.data && ex.data.vals) || {};
+    let html = '<table class="dhajjo-table pk-tbl"><thead><tr><th>' + escapeHtml(_upName_) + '</th>' +
+      papers.map(function (p) { return '<th>' + escapeHtml(p.name) + '<span class="pk-sub">' + pkF_(p.price) + ' টাকা</span></th>'; }).join('') + '</tr></thead><tbody>';
+    ups.forEach(function (u) {
+      html += '<tr><td>' + escapeHtml(u.name) + '</td>' + papers.map(function (p) {
+        const v = vals[u.id] && vals[u.id][p.name];
+        return '<td><input type="number" min="0" step="1" class="pk-in" data-u="' + escapeHtml(String(u.id)) + '" data-p="' + escapeHtml(p.name) + '" value="' + (v ? escapeHtml(String(v)) : '') + '"></td>';
+      }).join('') + '</tr>';
+    });
+    html += '</tbody><tfoot><tr><td>মোট কপি</td>' + papers.map(function (p, i) { return '<td data-sum="' + i + '">০</td>'; }).join('') + '</tr></tfoot></table>';
+    box.innerHTML = html;
+    const recalc = function () {
+      papers.forEach(function (p, i) {
+        let s = 0;
+        box.querySelectorAll('input[data-p="' + p.name.replace(/"/g, '\\"') + '"]').forEach(function (el) { s += pkNum_(el.value); });
+        box.querySelector('[data-sum="' + i + '"]').textContent = toBnNumber(String(s));
+      });
+    };
+    box.querySelectorAll('input').forEach(function (el) { el.addEventListener('input', recalc); });
+    recalc();
+  }
+
+  function pkdSave_() {
+    const y = parseInt(pk$('pkd-year').value, 10);
+    if (!y || y < 1990 || y > 2200) { showToast('অনুগ্রহ করে সঠিক সাল লিখুন', 'error'); return; }
+    const inputs = pk$('pkdMatrix').querySelectorAll('input[data-u]');
+    if (!inputs.length) { showToast('ধার্য্যের ছক লোড হয়নি', 'error'); return; }
+    const vals = {};
+    inputs.forEach(function (el) {
+      const n = pkNum_(el.value);
+      if (n > 0) { const u = el.getAttribute('data-u'); vals[u] = vals[u] || {}; vals[u][el.getAttribute('data-p')] = n; }
+    });
+    const btn = pk$('pkdSaveBtn'); btn.disabled = true;
+    google.script.run
+      .withSuccessHandler(function (res) {
+        btn.disabled = false;
+        if (!res.success) { showToast('সমস্যা হয়েছে: ' + res.error, 'error'); return; }
+        showToast(res.message, 'success');
+        pkdReset_(); setFormCardOpen_('pkdFormCard', 'pkdFormToggleBtn', false, false);
+        pkLoadAll_(pkdRenderList_);
+      })
+      .withFailureHandler(function (err) { btn.disabled = false; showToast('সমস্যা হয়েছে: ' + err.message, 'error'); })
+      .savePatrikaDhajjo({ id: _pkdEditId, year: y, data: { vals: vals } });
+  }
+
+  function pkdTotals_(rec) {
+    const t = {};
+    _pk_.prices.forEach(function (p) { t[p.name] = 0; });
+    const vals = (rec.data && rec.data.vals) || {};
+    Object.keys(vals).forEach(function (u) { Object.keys(vals[u]).forEach(function (n) { if (t[n] !== undefined) t[n] += pkNum_(vals[u][n]); }); });
+    return t;
+  }
+
+  function pkdRenderList_() {
+    const box = pk$('pkdList');
+    if (!_pk_.dhajjo.length) { box.innerHTML = '<div class="no-result">কোনো ধার্য্য নেই</div>'; return; }
+    let html = '<table class="dhajjo-table pk-tbl"><thead><tr><th>ক্রম</th><th>সাল</th>' + _pk_.prices.map(function (p) { return '<th>' + escapeHtml(p.name) + ' (কপি)</th>'; }).join('') + '<th>অ্যাকশন</th></tr></thead><tbody>';
+    _pk_.dhajjo.forEach(function (r, i) {
+      const t = pkdTotals_(r);
+      html += '<tr><td>' + toBnNumber(i + 1) + '</td><td>' + escapeHtml(toBnNumber(String(r.year))) + '</td>' + _pk_.prices.map(function (p) { return '<td>' + toBnNumber(String(t[p.name])) + '</td>'; }).join('') +
+        '<td><button type="button" class="icon-btn" data-act="edit" data-idx="' + i + '" title="এডিট">✏️</button> <button type="button" class="icon-btn" data-act="print" data-idx="' + i + '" title="প্রিন্ট">🖨️</button> <button type="button" class="icon-btn" data-act="delete" data-idx="' + i + '" title="ডিলেট">🗑️</button></td></tr>';
+    });
+    box.innerHTML = html + '</tbody></table>';
+    bindRowActions_(box, _pk_.dhajjo, {
+      edit: function (r) { pkdReset_(); pk$('pkd-year').value = r.year; pkdBuild_(); setFormCardOpen_('pkdFormCard', 'pkdFormToggleBtn', true, true); },
+      print: function (r) {
+        const vals = (r.data && r.data.vals) || {};
+        const rows = _upashakhaList.map(function (u, i) {
+          let sum = 0;
+          const cells = _pk_.prices.map(function (p) { const n = pkNum_(vals[u.id] && vals[u.id][p.name]); sum += n; return n ? toBnNumber(String(n)) : '—'; });
+          return [toBnNumber(i + 1), u.name].concat(cells, [toBnNumber(String(sum))]);
+        });
+        const t = pkdTotals_(r);
+        rows.push(['', 'মোট'].concat(_pk_.prices.map(function (p) { return toBnNumber(String(t[p.name])); }), [toBnNumber(String(_pk_.prices.reduce(function (s, p) { return s + t[p.name]; }, 0)))]));
+        printOfficialList_(toBnNumber(String(r.year)) + ' সালের শাখা ভিত্তিক পত্রিকা ধার্য্য', '', ['ক্রম', _upName_].concat(_pk_.prices.map(function (p) { return p.name; }), ['মোট কপি']), rows, '');
+      },
+      delete: function (r) {
+        if (!confirm(toBnNumber(String(r.year)) + ' সালের ধার্য্য মুছে ফেলতে চান?')) return;
+        google.script.run.withSuccessHandler(function (res) {
+          if (res.success) { showToast(res.message, 'success'); pkLoadAll_(pkdRenderList_); } else showToast('সমস্যা হয়েছে: ' + res.error, 'error');
+        }).withFailureHandler(function (err) { showToast('সমস্যা হয়েছে: ' + err.message, 'error'); }).deletePatrikaDhajjo(r.id);
+      }
+    });
+  }
+
+  // ---------------- ৩) পত্রিকা বিল ----------------
+  let _pkbEditId = '', _pkbRows = [], _pkbPapers = [], _pkbKey = '', _pkbLoadedCount = null;
+
+  function pkInitBill_() {
+    pk$('page-patrika-bill').innerHTML = pkHeader_('পত্রিকা বিল', '🧾', 'pkbFormToggleBtn', '➕ পত্রিকা বিল ফরম') +
+      '<div class="card" id="pkbFormCard" style="display:none; margin-bottom:20px;"><h3 class="sub-title">পত্রিকা বিল ফরম</h3>' +
+      '<div class="pk-grid"><div class="form-group"><label>মাস</label><select id="pkb-month"><option value="">নির্বাচন করুন</option>' +
+      RP_MONTHS_.map(function (m) { return '<option value="' + m + '">' + m + '</option>'; }).join('') + '</select></div>' +
+      '<div class="form-group"><label>সাল</label><select id="pkb-year"><option value="">নির্বাচন করুন</option></select></div>' +
+      '<div class="form-group"><label>সংখ্যা</label><input type="number" id="pkb-count" min="1" step="1" placeholder="যেমন: ৪" inputmode="numeric"></div></div>' +
+      '<div id="pkbMatrix" class="list-scroll"></div>' +
+      '<div class="form-actions" style="margin-top:12px"><button type="button" class="btn btn-primary" id="pkbSaveBtn">💾 সংরক্ষণ</button> <button type="button" class="btn btn-secondary" id="pkbCancelBtn">✖ বাতিল</button></div></div>' +
+      '<div class="card list-card" id="pkbListCard" style="margin-top:0;"><div class="list-head" style="flex-wrap:wrap; gap:10px;"><h3 class="sub-title" style="margin:0;">পত্রিকা বিলের তালিকা</h3>' +
+      '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;"><select id="pkbf-up" aria-label="শাখা" style="width:auto;min-width:150px"><option value="">সকল শাখা</option></select>' +
+      '<select id="pkbf-year" aria-label="সাল" style="width:auto;min-width:100px"><option value="">সকল সাল</option></select>' +
+      '<button type="button" class="btn btn-outline btn-sm" id="pkbPrintBtn">🖨️ প্রিন্ট</button></div></div><div id="pkbList" class="list-scroll compact"></div></div>';
+    pk$('pkb-month').addEventListener('change', pkbRefresh_);
+    pk$('pkb-year').addEventListener('change', pkbRefresh_);
+    pk$('pkb-count').addEventListener('input', pkbRefresh_);
+    pk$('pkbSaveBtn').addEventListener('click', pkbSave_);
+    pk$('pkbCancelBtn').addEventListener('click', function () { pkbReset_(); setFormCardOpen_('pkbFormCard', 'pkbFormToggleBtn', false, false); });
+    pk$('pkbf-up').addEventListener('change', pkbRenderList_);
+    pk$('pkbf-year').addEventListener('change', pkbRenderList_);
+    pk$('pkbPrintBtn').addEventListener('click', pkbPrintYear_);
+    pkbReset_();
+  }
+
+  function pkbPopulate_() {
+    const years = []; _pk_.dhajjo.forEach(function (d) { const y = String(d.year); if (years.indexOf(y) === -1) years.push(y); });
+    years.sort(function (a, b) { return b - a; });
+    const fill = function (id, first, opts, getV, getT) {
+      const sel = pk$(id), cur = sel.value;
+      sel.innerHTML = '<option value="">' + first + '</option>' + opts.map(function (o) { return '<option value="' + escapeHtml(getV(o)) + '">' + escapeHtml(getT(o)) + '</option>'; }).join('');
+      if (cur && Array.prototype.some.call(sel.options, function (o) { return o.value === cur; })) sel.value = cur;
+    };
+    const idf = function (x) { return x; };
+    fill('pkb-year', 'নির্বাচন করুন', years, idf, function (y) { return toBnNumber(y); });
+    const billYears = []; _pk_.bills.forEach(function (b) { const y = String(b.year); if (billYears.indexOf(y) === -1) billYears.push(y); });
+    billYears.sort(function (a, b) { return b - a; });
+    fill('pkbf-year', 'সকল সাল', billYears, idf, function (y) { return toBnNumber(y); });
+    fill('pkbf-up', 'সকল শাখা', _upashakhaList, function (u) { return String(u.id); }, function (u) { return u.name; });
+  }
+
+  function pkbReset_() {
+    _pkbEditId = ''; _pkbRows = []; _pkbPapers = []; _pkbKey = ''; _pkbLoadedCount = null;
+    pk$('pkb-month').value = ''; pk$('pkb-year').value = ''; pk$('pkb-count').value = '';
+    pk$('pkbSaveBtn').textContent = '💾 সংরক্ষণ';
+    pkbRender_('মাস ও সাল সিলেক্ট করে সংখ্যা লিখুন — সব উপশাখার বিল লোড হবে');
+  }
+
+  // আগের মাস পর্যন্ত বকেয়া = আগের সব বিলের (সর্বমোট − পরিশোধ) এর যোগফল, উপশাখা ধরে
+  function pkbChrono_() {
+    return _pk_.bills.slice().sort(function (x, y) {
+      return (pkNum_(x.year) - pkNum_(y.year)) || (RP_MONTHS_.indexOf(x.month) - RP_MONTHS_.indexOf(y.month));
+    });
+  }
+
+  // প্রতিটি বিলের জন্য: { recId: { উপশাখাId: আগের বকেয়া } }
+  function pkbCarryMap_() {
+    const carry = {}, out = {};
+    pkbChrono_().forEach(function (b) {
+      out[b.id] = Object.assign({}, carry);
+      (b.rows || []).forEach(function (r) { carry[r.id] = pkR_((carry[r.id] || 0) + pkNum_(r.total) - pkNum_(r.paid)); });
+    });
+    return out;
+  }
+
+  // নির্বাচিত মাস-সালের আগের বিলগুলো থেকে বকেয়া (এডিটকৃত বিল বাদে)
+  function pkbPrevDueFor_(month, year) {
+    const key = pkNum_(year) * 12 + RP_MONTHS_.indexOf(month), carry = {};
+    pkbChrono_().forEach(function (b) {
+      if (b.id === _pkbEditId) return;
+      if (pkNum_(b.year) * 12 + RP_MONTHS_.indexOf(b.month) >= key) return;
+      (b.rows || []).forEach(function (r) { carry[r.id] = pkR_((carry[r.id] || 0) + pkNum_(r.total) - pkNum_(r.paid)); });
+    });
+    return carry;
+  }
+
+  function pkbApplyPrev_(month, year) {
+    const carry = pkbPrevDueFor_(month, year);
+    _pkbRows.forEach(function (r) {
+      r.prev = carry[r.id] || 0;
+      r.due = pkR_(r.prev + pkNum_(r.total) - pkNum_(r.paid));
+    });
+  }
+
+  function pkbCompute_(year, count) {
+    const dh = _pk_.dhajjo.find(function (d) { return String(d.year) === String(year); });
+    const vals = (dh && dh.data && dh.data.vals) || {};
+    const old = {}; _pkbRows.forEach(function (r) { old[r.id] = r.paid; });
+    _pkbPapers = _pk_.prices.map(function (p) { return p.name; });
+    _pkbRows = _upashakhaList.map(function (u) {
+      const items = {}; let total = 0;
+      _pk_.prices.forEach(function (p) {
+        const copies = pkNum_(vals[u.id] && vals[u.id][p.name]);
+        const amount = pkR_(copies * p.price * count);
+        items[p.name] = { copies: copies, price: p.price, amount: amount };
+        total += amount;
+      });
+      const paid = pkNum_(old[u.id]);
+      return { id: u.id, name: u.name, items: items, total: pkR_(total), prev: 0, paid: paid, due: pkR_(total - paid) };
+    });
+    pkbApplyPrev_(pk$('pkb-month').value, year);
+  }
+
+  function pkbRefresh_() {
+    const month = pk$('pkb-month').value, year = pk$('pkb-year').value, count = pkNum_(pk$('pkb-count').value);
+    if (!month || !year) { _pkbRows = []; _pkbEditId = ''; _pkbKey = ''; pkbRender_('মাস ও সাল সিলেক্ট করে সংখ্যা লিখুন — সব উপশাখার বিল লোড হবে'); return; }
+    const key = month + '|' + year;
+    let loadedExisting = false;
+    if (key !== _pkbKey) {
+      _pkbKey = key;
+      const ex = _pk_.bills.find(function (b) { return b.month === month && String(b.year) === String(year); });
+      if (ex) {
+        _pkbEditId = ex.id; _pkbRows = JSON.parse(JSON.stringify(ex.rows || [])); _pkbPapers = ex.papers || [];
+        pk$('pkb-count').value = ex.count; _pkbLoadedCount = pkNum_(ex.count); loadedExisting = true;
+        pk$('pkbSaveBtn').textContent = '🔄 আপডেট';
+      } else { _pkbEditId = ''; _pkbRows = []; _pkbLoadedCount = null; pk$('pkbSaveBtn').textContent = '💾 সংরক্ষণ'; }
+    }
+    const cnt = pkNum_(pk$('pkb-count').value);
+    if (!loadedExisting && cnt > 0 && (_pkbLoadedCount === null || cnt !== _pkbLoadedCount)) { pkbCompute_(year, cnt); _pkbLoadedCount = cnt; }
+    if (_pkbRows.length) pkbApplyPrev_(month, year);
+    if (!_pkbRows.length) {
+      const hasDh = _pk_.dhajjo.some(function (d) { return String(d.year) === String(year); });
+      pkbRender_(!hasDh ? 'এই সালের শাখা ভিত্তিক ধার্য্য নেই — আগে ধার্য্য ফরম পূরণ করুন' : (!_pk_.prices.length ? 'আগে মূল্য নির্ধারণ ফরমে পত্রিকা যোগ করুন' : 'সংখ্যা লিখুন'));
+      return;
+    }
+    pkbRender_();
+  }
+
+  function pkbRender_(note) {
+    const box = pk$('pkbMatrix');
+    if (note || !_pkbRows.length) { box.innerHTML = '<div class="pk-note">' + escapeHtml(note || '') + '</div>'; return; }
+    const papers = _pkbPapers;
+    let html = '<table class="dhajjo-table pk-tbl"><thead><tr><th>' + escapeHtml(_upName_) + '</th>' + papers.map(function (n) { return '<th>' + escapeHtml(n) + '</th>'; }).join('') +
+      '<th>এ মাসের সর্বমোট মূল্য</th><th>আগের মাস পর্যন্ত বকেয়া</th><th>মোট প্রদেয়</th><th>পরিশোধ</th><th>বকেয়া</th></tr></thead><tbody>';
+    _pkbRows.forEach(function (r, i) {
+      html += '<tr><td>' + escapeHtml(r.name) + '</td>' + papers.map(function (n) {
+        const it = r.items[n];
+        return '<td>' + (it && it.copies ? pkF_(it.amount) + '<span class="pk-sub">' + toBnNumber(String(it.copies)) + '×' + pkF_(it.price) + '×' + toBnNumber(String(pkNum_(pk$('pkb-count').value) || '')) + '</span>' : '—') + '</td>';
+      }).join('') + '<td><b>' + pkF_(r.total) + '</b></td><td>' + pkF_(r.prev || 0) + '</td><td>' + pkF_(pkNum_(r.total) + pkNum_(r.prev)) + '</td>' +
+        '<td><input type="number" min="0" step="any" class="pk-in" data-i="' + i + '" value="' + (r.paid ? escapeHtml(String(r.paid)) : '') + '"></td><td data-due="' + i + '">' + pkF_(r.due) + '</td></tr>';
+    });
+    const sum = function (f) { return pkF_(_pkbRows.reduce(function (s, r) { return s + f(r); }, 0)); };
+    html += '</tbody><tfoot><tr><td>মোট</td>' + papers.map(function (n) { return '<td>' + pkF_(_pkbRows.reduce(function (s, r) { return s + ((r.items[n] && r.items[n].amount) || 0); }, 0)) + '</td>'; }).join('') +
+      '<td>' + sum(function (r) { return pkNum_(r.total); }) + '</td><td>' + sum(function (r) { return pkNum_(r.prev); }) + '</td><td>' + sum(function (r) { return pkNum_(r.total) + pkNum_(r.prev); }) + '</td><td id="pkbTotP"></td><td id="pkbTotD"></td></tr></tfoot></table>';
+    box.innerHTML = html;
+    const totals = function () {
+      pk$('pkbTotP').textContent = pkF_(_pkbRows.reduce(function (s, r) { return s + pkNum_(r.paid); }, 0));
+      pk$('pkbTotD').textContent = pkF_(_pkbRows.reduce(function (s, r) { return s + pkNum_(r.due); }, 0));
+    };
+    box.querySelectorAll('input[data-i]').forEach(function (el) {
+      el.addEventListener('input', function () {
+        const i = parseInt(el.getAttribute('data-i'), 10), r = _pkbRows[i];
+        r.paid = pkNum_(el.value); r.due = pkR_(pkNum_(r.prev) + pkNum_(r.total) - r.paid);
+        box.querySelector('[data-due="' + i + '"]').textContent = pkF_(r.due);
+        totals();
+      });
+    });
+    totals();
+  }
+
+  function pkbSave_() {
+    const month = pk$('pkb-month').value, year = pk$('pkb-year').value, count = pkNum_(pk$('pkb-count').value);
+    if (!month || !year) { showToast('মাস ও সাল সিলেক্ট করুন', 'error'); return; }
+    if (!count) { showToast('সংখ্যা লিখুন', 'error'); return; }
+    if (!_pkbRows.length) { showToast('বিলের ছক লোড হয়নি', 'error'); return; }
+    const btn = pk$('pkbSaveBtn'); btn.disabled = true;
+    google.script.run
+      .withSuccessHandler(function (res) {
+        btn.disabled = false;
+        if (!res.success) { showToast('সমস্যা হয়েছে: ' + res.error, 'error'); return; }
+        showToast(res.message, 'success');
+        pkbReset_(); setFormCardOpen_('pkbFormCard', 'pkbFormToggleBtn', false, false);
+        pkLoadAll_(function () { pkbPopulate_(); pkbRenderList_(); });
+      })
+      .withFailureHandler(function (err) { btn.disabled = false; showToast('সমস্যা হয়েছে: ' + err.message, 'error'); })
+      .savePatrikaBill({ id: _pkbEditId, month: month, year: year, count: count, papers: _pkbPapers, rows: _pkbRows });
+  }
+
+  // তালিকা: শাখা বাছলে সেই শাখার অঙ্ক, না বাছলে সব শাখার যোগফল (আগের বকেয়া ধারাবাহিকভাবে হিসাব হয়)
+  function pkbFigures_(rec, upId, carryMap) {
+    const prevMap = (carryMap || pkbCarryMap_())[rec.id] || {};
+    let t = 0, p = 0, pr = 0;
+    (rec.rows || []).forEach(function (r) {
+      if (upId && String(r.id) !== String(upId)) return;
+      t += pkNum_(r.total); p += pkNum_(r.paid); pr += pkNum_(prevMap[r.id]);
+    });
+    return { total: pkR_(t), prev: pkR_(pr), paid: pkR_(p), due: pkR_(pr + t - p) };
+  }
+
+  function pkbRenderList_() {
+    const box = pk$('pkbList');
+    const upId = pk$('pkbf-up').value, yr = pk$('pkbf-year').value;
+    const carryMap = pkbCarryMap_();
+    const list = pkSortedBills_().filter(function (b) { return !yr || String(b.year) === yr; });
+    if (!list.length) { box.innerHTML = '<div class="no-result">কোনো বিল নেই</div>'; return; }
+    let html = '<table class="dhajjo-table pk-tbl"><thead><tr><th>ক্রম</th><th>মাস</th><th>সাল</th><th>সংখ্যা</th><th>সর্বমোট মূল্য</th><th>আগের বকেয়া</th><th>পরিশোধ</th><th>বকেয়া</th><th>অ্যাকশন</th></tr></thead><tbody>';
+    list.forEach(function (b, i) {
+      const f = pkbFigures_(b, upId, carryMap);
+      html += '<tr><td>' + toBnNumber(i + 1) + '</td><td>' + escapeHtml(b.month) + '</td><td>' + escapeHtml(toBnNumber(String(b.year))) + '</td><td>' + toBnNumber(String(b.count)) + '</td><td>' + pkF_(f.total) + '</td><td>' + pkF_(f.prev) + '</td><td>' + pkF_(f.paid) + '</td><td>' + pkF_(f.due) + '</td>' +
+        '<td><button type="button" class="icon-btn" data-act="edit" data-idx="' + i + '" title="এডিট">✏️</button> <button type="button" class="icon-btn" data-act="print" data-idx="' + i + '" title="প্রিন্ট">🖨️</button> <button type="button" class="icon-btn" data-act="delete" data-idx="' + i + '" title="ডিলেট">🗑️</button></td></tr>';
+    });
+    box.innerHTML = html + '</tbody></table>';
+    bindRowActions_(box, list, {
+      edit: function (b) {
+        pkbReset_(); pk$('pkb-month').value = b.month; pk$('pkb-year').value = String(b.year); pkbRefresh_();
+        setFormCardOpen_('pkbFormCard', 'pkbFormToggleBtn', true, true);
+      },
+      print: function (b) {
+        const prevMap = pkbCarryMap_()[b.id] || {};
+        const papers = b.papers && b.papers.length ? b.papers : _pk_.prices.map(function (p) { return p.name; });
+        const amt = function (r, n) { return (r.items && r.items[n] && r.items[n].amount) || 0; };
+        const rows = (b.rows || []).map(function (r, i) {
+          const prev = pkNum_(prevMap[r.id]);
+          return [toBnNumber(i + 1), r.name].concat(papers.map(function (n) { return amt(r, n) ? pkF_(amt(r, n)) : '—'; }),
+            [pkF_(r.total), pkF_(prev), pkF_(r.paid), pkF_(prev + pkNum_(r.total) - pkNum_(r.paid))]);
+        });
+        const f = pkbFigures_(b, '');
+        rows.push(['', 'মোট'].concat(papers.map(function (n) { return pkF_((b.rows || []).reduce(function (s, r) { return s + amt(r, n); }, 0)); }), [pkF_(f.total), pkF_(f.prev), pkF_(f.paid), pkF_(f.due)]));
+        printOfficialList_('পত্রিকা বিল — ' + b.month + ' ' + toBnNumber(String(b.year)), 'সংখ্যা: ' + toBnNumber(String(b.count)),
+          ['ক্রম', _upName_].concat(papers, ['সর্বমোট মূল্য', 'আগের বকেয়া', 'পরিশোধ', 'বকেয়া']), rows, '');
+      },
+      delete: function (b) {
+        if (!confirm(b.month + ' ' + toBnNumber(String(b.year)) + ' এর বিল মুছে ফেলতে চান?')) return;
+        google.script.run.withSuccessHandler(function (res) {
+          if (res.success) { showToast(res.message, 'success'); pkLoadAll_(function () { pkbPopulate_(); pkbRenderList_(); }); } else showToast('সমস্যা হয়েছে: ' + res.error, 'error');
+        }).withFailureHandler(function (err) { showToast('সমস্যা হয়েছে: ' + err.message, 'error'); }).deletePatrikaBill(b.id);
+      }
+    });
+  }
+
+  // শাখা ও সাল সিলেক্ট করে প্রিন্ট: সেই শাখার সেই বছরের সব মাসের হিসাব (আগের মাস পর্যন্ত বকেয়াসহ)
+  function pkbPrintYear_() {
+    const upId = pk$('pkbf-up').value, yr = pk$('pkbf-year').value;
+    if (!upId || !yr) { showToast('প্রিন্টের জন্য শাখা ও সাল সিলেক্ট করুন', 'error'); return; }
+    const up = _upashakhaList.find(function (u) { return String(u.id) === String(upId); });
+    const carryMap = pkbCarryMap_();
+    const recs = pkbChrono_().filter(function (b) { return String(b.year) === yr; });
+    if (!recs.length) { showToast('এই সালের কোনো বিল নেই', 'error'); return; }
+    const papers = [];
+    recs.forEach(function (b) { (b.papers || []).forEach(function (n) { if (papers.indexOf(n) === -1) papers.push(n); }); });
+    const sums = { papers: {}, total: 0, paid: 0 };
+    let firstPrev = null, lastDue = 0;
+    const rows = recs.map(function (b, i) {
+      const r = (b.rows || []).find(function (x) { return String(x.id) === String(upId); }) || { items: {}, total: 0, paid: 0 };
+      const prev = pkNum_((carryMap[b.id] || {})[upId]);
+      const due = pkR_(prev + pkNum_(r.total) - pkNum_(r.paid));
+      if (firstPrev === null) firstPrev = prev;
+      lastDue = due; sums.total += pkNum_(r.total); sums.paid += pkNum_(r.paid);
+      return [toBnNumber(i + 1), b.month, toBnNumber(String(b.count))].concat(papers.map(function (n) {
+        const a = (r.items && r.items[n] && r.items[n].amount) || 0; sums.papers[n] = (sums.papers[n] || 0) + a; return a ? pkF_(a) : '—';
+      }), [pkF_(r.total), pkF_(prev), pkF_(r.paid), pkF_(due)]);
+    });
+    rows.push(['', 'মোট', ''].concat(papers.map(function (n) { return pkF_(sums.papers[n] || 0); }), [pkF_(sums.total), pkF_(firstPrev || 0), pkF_(sums.paid), pkF_(lastDue)]));
+    printOfficialList_('পত্রিকা বিল — ' + toBnNumber(yr) + ' সাল', _upName_ + ': ' + (up ? up.name : ''),
+      ['ক্রম', 'মাস', 'সংখ্যা'].concat(papers, ['সর্বমোট মূল্য', 'আগের বকেয়া', 'পরিশোধ', 'বকেয়া']), rows, '');
+  }
+
+
+  // ---------------- ৪) গ্রাহক লিস্ট ----------------
+  let _pkgEditId = '';
+
+  function pkInitSub_() {
+    pk$('page-patrika-subscriber').innerHTML = pkHeader_('গ্রাহক লিস্ট', '👥', 'pkgFormToggleBtn', '➕ গ্রাহক ফরম') +
+      '<div class="card" id="pkgFormCard" style="display:none; margin-bottom:20px;"><h3 class="sub-title">গ্রাহক ফরম</h3>' +
+      '<div class="pk-grid"><div class="form-group"><label>উপশাখা <span style="color:#c0392b">*</span></label><select id="pkg-up"></select></div>' +
+      '<div class="form-group"><label>নাম <span style="color:#c0392b">*</span></label><input type="text" id="pkg-name" placeholder="গ্রাহকের নাম"></div>' +
+      '<div class="form-group"><label>মোবাইল নং</label><input type="text" inputmode="tel" id="pkg-mobile" placeholder="মোবাইল নং" autocomplete="off"></div></div>' +
+      '<div class="form-group"><label>পত্রিকা <span style="color:#c0392b">*</span> <small style="font-weight:400;color:#777">(যেগুলো নেবেন সেগুলো টিক দিন)</small></label><div class="soc-checks" id="pkg-papers"></div></div>' +
+      '<div class="form-actions"><button type="button" class="btn btn-primary" id="pkgSaveBtn">💾 সংরক্ষণ</button> <button type="button" class="btn btn-secondary" id="pkgCancelBtn">✖ বাতিল</button></div></div>' +
+      '<div class="card list-card" id="pkgListCard" style="margin-top:0;"><div class="list-head"><h3 class="sub-title" style="margin:0;">গ্রাহক তালিকা <span id="pkgCount" style="font-weight:400;color:#666;font-size:13px;"></span></h3>' +
+      '<button type="button" class="btn btn-outline btn-sm" id="pkgPrintBtn">🖨️ প্রিন্ট</button></div><div id="pkgList" class="list-scroll compact"></div></div>';
+    pk$('pkgSaveBtn').addEventListener('click', pkgSave_);
+    pk$('pkgCancelBtn').addEventListener('click', function () { pkgReset_(); setFormCardOpen_('pkgFormCard', 'pkgFormToggleBtn', false, false); });
+    pk$('pkgPrintBtn').addEventListener('click', pkgOpenPrint_);
+  }
+
+  // উপশাখার ড্রপডাউন ও পত্রিকার চেকবক্স (মূল্য তালিকা থেকে; সম্পাদনায় আগের বাছাই করা নামও থাকে)
+  function pkgFill_(selected) {
+    const sel = pk$('pkg-up'), cur = sel.value;
+    sel.innerHTML = '<option value="">নির্বাচন করুন</option>' + _upashakhaList.map(function (u) { return '<option value="' + escapeHtml(String(u.id)) + '">' + escapeHtml(u.name) + '</option>'; }).join('');
+    if (cur) sel.value = cur;
+    const names = _pk_.prices.map(function (p) { return p.name; });
+    (selected || []).forEach(function (n) { if (names.indexOf(n) === -1) names.push(n); });
+    const box = pk$('pkg-papers');
+    if (!names.length) { box.innerHTML = '<span class="pk-note">আগে "মূল্য নির্ধারণ" ফরমে পত্রিকা যোগ করুন</span>'; return; }
+    box.innerHTML = names.map(function (n) {
+      return '<label><input type="checkbox" value="' + escapeHtml(n) + '"' + ((selected || []).indexOf(n) !== -1 ? ' checked' : '') + '> ' + escapeHtml(n) + '</label>';
+    }).join('');
+  }
+
+  function pkgReset_() {
+    _pkgEditId = '';
+    pk$('pkg-name').value = ''; pk$('pkg-mobile').value = '';
+    pkgFill_([]);
+    pk$('pkg-up').value = '';
+    pk$('pkgSaveBtn').textContent = '💾 সংরক্ষণ';
+  }
+
+  function pkgSave_() {
+    const upId = pk$('pkg-up').value, name = pk$('pkg-name').value.trim();
+    const papers = Array.prototype.filter.call(pk$('pkg-papers').querySelectorAll('input'), function (c) { return c.checked; }).map(function (c) { return c.value; });
+    if (!upId) { showToast('উপশাখা নির্বাচন করুন', 'error'); return; }
+    if (!name) { showToast('গ্রাহকের নাম লিখুন', 'error'); return; }
+    if (!papers.length) { showToast('অন্তত একটি পত্রিকা সিলেক্ট করুন', 'error'); return; }
+    const up = _upashakhaList.find(function (u) { return String(u.id) === String(upId); });
+    const btn = pk$('pkgSaveBtn'); btn.disabled = true;
+    google.script.run
+      .withSuccessHandler(function (res) {
+        btn.disabled = false;
+        if (!res.success) { showToast('সমস্যা হয়েছে: ' + res.error, 'error'); return; }
+        showToast(res.message, 'success');
+        pkgReset_(); setFormCardOpen_('pkgFormCard', 'pkgFormToggleBtn', false, false);
+        pkLoadAll_(pkgRenderList_, true);
+      })
+      .withFailureHandler(function (err) { btn.disabled = false; showToast('সমস্যা হয়েছে: ' + err.message, 'error'); })
+      .savePatrikaSubscriber({ id: _pkgEditId, upId: upId, upName: up ? up.name : '', name: name, mobile: pk$('pkg-mobile').value.trim(), papers: papers });
+  }
+
+  function pkgUpName_(s) {
+    const u = _upashakhaList.find(function (x) { return String(x.id) === String(s.upId); });
+    return u ? u.name : (s.upName || '—');
+  }
+
+  function pkgSorted_() {
+    return (_pk_.subs || []).slice().sort(function (a, b) {
+      return pkgUpName_(a).localeCompare(pkgUpName_(b), 'bn') || String(a.name).localeCompare(String(b.name), 'bn');
+    });
+  }
+
+  function pkgRenderList_() {
+    pkgFill_([]);
+    const box = pk$('pkgList');
+    const list = pkgSorted_();
+    pk$('pkgCount').textContent = list.length ? '(মোট ' + toBnNumber(list.length) + ' জন)' : '';
+    if (!list.length) { box.innerHTML = '<div class="no-result">কোনো গ্রাহক নেই</div>'; return; }
+    let html = '<table class="dhajjo-table"><thead><tr><th>ক্রম</th><th>' + escapeHtml(_upName_) + '</th><th>নাম</th><th>মোবাইল নং</th><th>পত্রিকা</th><th>অ্যাকশন</th></tr></thead><tbody>';
+    list.forEach(function (s, i) {
+      html += '<tr><td>' + toBnNumber(i + 1) + '</td><td>' + escapeHtml(pkgUpName_(s)) + '</td><td>' + escapeHtml(s.name) + '</td><td>' + escapeHtml(s.mobile || '—') + '</td><td>' + escapeHtml((s.papers || []).join(', ')) + '</td>' +
+        '<td style="white-space:nowrap"><button type="button" class="icon-btn" data-act="edit" data-idx="' + i + '" title="এডিট">✏️</button> <button type="button" class="icon-btn" data-act="print" data-idx="' + i + '" title="প্রিন্ট">🖨️</button> <button type="button" class="icon-btn" data-act="delete" data-idx="' + i + '" title="ডিলেট">🗑️</button></td></tr>';
+    });
+    box.innerHTML = html + '</tbody></table>';
+    bindRowActions_(box, list, {
+      edit: function (s) {
+        pkgReset_(); _pkgEditId = s.id;
+        pkgFill_(s.papers || []);
+        pk$('pkg-up').value = String(s.upId); pk$('pkg-name').value = s.name; pk$('pkg-mobile').value = s.mobile || '';
+        pk$('pkgSaveBtn').textContent = '🔄 আপডেট';
+        setFormCardOpen_('pkgFormCard', 'pkgFormToggleBtn', true, true);
+      },
+      print: function (s) {
+        printOfficialList_('পত্রিকা গ্রাহক — ' + s.name, '', ['বিষয়', 'তথ্য'],
+          [[_upName_, pkgUpName_(s)], ['নাম', s.name], ['মোবাইল নং', s.mobile || '—'], ['পত্রিকা', (s.papers || []).join(', ')]], '');
+      },
+      delete: function (s) {
+        if (!confirm('"' + s.name + '" মুছে ফেলতে চান?')) return;
+        google.script.run.withSuccessHandler(function (res) {
+          if (res.success) { showToast(res.message, 'success'); pkLoadAll_(pkgRenderList_, true); } else showToast('সমস্যা হয়েছে: ' + res.error, 'error');
+        }).withFailureHandler(function (err) { showToast('সমস্যা হয়েছে: ' + err.message, 'error'); }).deletePatrikaSubscriber(s.id);
+      }
+    });
+  }
+
+  // প্রিন্ট পপআপ: উপশাখা ও পত্রিকা বেছে সেই গ্রাহকদের তথ্য
+  function pkgOpenPrint_() {
+    if (!(_pk_.subs || []).length) { showToast('প্রিন্ট করার মতো কোনো গ্রাহক নেই', 'error'); return; }
+    const old = pk$('socModal'); if (old) old.remove();
+    const ups = [];
+    pkgSorted_().forEach(function (s) { if (!ups.some(function (u) { return String(u.id) === String(s.upId); })) ups.push({ id: s.upId, name: pkgUpName_(s) }); });
+    const papers = [];
+    _pk_.subs.forEach(function (s) { (s.papers || []).forEach(function (n) { if (papers.indexOf(n) === -1) papers.push(n); }); });
+    const ov = document.createElement('div');
+    ov.id = 'socModal'; ov.className = 'soc-modal';
+    ov.innerHTML = '<div class="soc-box"><h3>🖨️ গ্রাহক তালিকা প্রিন্ট</h3>' +
+      '<div class="form-group"><label>' + escapeHtml(_upName_) + '</label><select id="pkgfUp"><option value="">সকল</option>' + ups.map(function (u) { return '<option value="' + escapeHtml(String(u.id)) + '">' + escapeHtml(u.name) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="form-group"><label>পত্রিকা</label><select id="pkgfPaper"><option value="">সকল</option>' + papers.map(function (n) { return '<option value="' + escapeHtml(n) + '">' + escapeHtml(n) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="soc-actions"><button type="button" class="btn btn-primary" id="pkgDoPrint">🖨️ প্রিন্ট</button><button type="button" class="btn btn-secondary" id="pkgClose">✖ বন্ধ</button></div></div>';
+    document.body.appendChild(ov);
+    const close = function () { ov.remove(); };
+    pk$('pkgClose').addEventListener('click', close);
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    pk$('pkgDoPrint').addEventListener('click', function () {
+      const upId = pk$('pkgfUp').value, paper = pk$('pkgfPaper').value;
+      const rows = pkgSorted_().filter(function (s) {
+        return (!upId || String(s.upId) === String(upId)) && (!paper || (s.papers || []).indexOf(paper) !== -1);
+      });
+      if (!rows.length) { showToast('এই নির্বাচনে কোনো গ্রাহক নেই', 'error'); return; }
+      const upName = upId ? (ups.find(function (u) { return String(u.id) === String(upId); }) || {}).name : '';
+      const meta = [upName ? _upName_ + ': ' + upName : '', paper ? 'পত্রিকা: ' + paper : ''].filter(Boolean).join(' | ');
+      close();
+      const showUp = !upId;
+      printOfficialList_('পত্রিকা গ্রাহক তালিকা', meta, ['ক্রম'].concat(showUp ? [_upName_] : [], ['নাম', 'মোবাইল নং', 'পত্রিকা']),
+        rows.map(function (s, i) { return [toBnNumber(i + 1)].concat(showUp ? [pkgUpName_(s)] : [], [s.name, s.mobile || '—', (s.papers || []).join(', ')]); }),
+        'মোট: ' + toBnNumber(rows.length) + ' জন');
+    });
+  }
 
   // ==================== বায়তুলমাল: মাসিক আয়-ব্যয় রিপোর্ট ====================
   let _mabrepData = null;

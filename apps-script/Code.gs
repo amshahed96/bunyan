@@ -3735,3 +3735,344 @@ function getReportMemberStats(year, month) {
     return { success: false, error: err.message };
   }
 }
+
+
+// ================== সামাজিক প্রতিষ্ঠান: মসজিদ মিশন ও প্রতিষ্ঠান ==================
+const SOCIAL_SCHEMAS_ = {
+  mosque: {
+    sheet: 'MosqueMission',
+    keys: ['union', 'ward', 'area', 'name', 'presidentName', 'presidentMobile', 'imamName', 'imamMobile'],
+    labels: ['উপশাখা', 'ওয়ার্ড', 'এরিয়া', 'মসজিদের নাম', 'সভাপতির নাম', 'সভাপতির মোবাইল', 'ইমামের নাম', 'ইমামের মোবাইল'],
+    required: ['union', 'name']
+  },
+  institution: {
+    sheet: 'SocialInstitution',
+    keys: ['union', 'ward', 'area', 'type', 'name', 'kind', 'classes', 'headName', 'headMobile'],
+    labels: ['উপশাখা', 'ওয়ার্ড', 'এরিয়া', 'প্রতিষ্ঠান', 'প্রতিষ্ঠানের নাম', 'ধরন', 'ক্লাস', 'প্রধানের নাম', 'প্রধানের মোবাইল'],
+    required: ['union', 'type', 'name', 'kind']
+  }
+};
+
+function socialSheet_(kind) {
+  const sc = SOCIAL_SCHEMAS_[kind];
+  if (!sc) throw new Error('অজানা ধরন');
+  const headers = ['আইডি'].concat(sc.labels, ['তৈরির সময়', 'হালনাগাদের সময়']);
+  return { sc: sc, sheet: getOrCreateSheet_(sc.sheet, headers), n: sc.keys.length };
+}
+
+function getSocialList(kind) {
+  try {
+    const o = socialSheet_(kind);
+    const lastRow = o.sheet.getLastRow();
+    if (lastRow < 2) return { success: true, data: [] };
+    const rows = o.sheet.getRange(2, 1, lastRow - 1, 1 + o.n).getValues();
+    const data = rows.filter(function (r) { return r[0]; }).map(function (r) {
+      const obj = { id: r[0] };
+      o.sc.keys.forEach(function (k, i) { obj[k] = String(r[1 + i] == null ? '' : r[1 + i]); });
+      return obj;
+    });
+    return { success: true, data: data };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+}
+
+function saveSocial(kind, fd) {
+  try {
+    const o = socialSheet_(kind);
+    for (let i = 0; i < o.sc.required.length; i++) {
+      if (!String(fd[o.sc.required[i]] || '').trim()) return { success: false, error: 'প্রয়োজনীয় তথ্য দিন' };
+    }
+    const vals = o.sc.keys.map(function (k) { return String(fd[k] == null ? '' : fd[k]).trim(); });
+    const lastRow = o.sheet.getLastRow();
+    if (fd.id) {
+      const ids = lastRow >= 2 ? o.sheet.getRange(2, 1, lastRow - 1, 1).getValues() : [];
+      for (let i = 0; i < ids.length; i++) {
+        if (String(ids[i][0]) === String(fd.id)) {
+          const rng = o.sheet.getRange(i + 2, 2, 1, o.n);
+          rng.setNumberFormat('@');
+          rng.setValues([vals]);
+          o.sheet.getRange(i + 2, 3 + o.n).setValue(new Date());
+          SpreadsheetApp.flush();
+          return { success: true, message: 'তথ্য আপডেট করা হয়েছে', id: fd.id };
+        }
+      }
+      return { success: false, error: 'তথ্য খুঁজে পাওয়া যায়নি' };
+    }
+    const newId = 'SC' + new Date().getTime() + Math.floor(Math.random() * 1000);
+    const row = lastRow + 1;
+    o.sheet.getRange(row, 2, 1, o.n).setNumberFormat('@');
+    o.sheet.getRange(row, 1, 1, o.n + 3).setValues([[newId].concat(vals, [new Date(), new Date()])]);
+    SpreadsheetApp.flush();
+    return { success: true, message: 'নতুন তথ্য সংরক্ষণ করা হয়েছে', id: newId };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+}
+
+function deleteSocial(kind, id) {
+  try {
+    const o = socialSheet_(kind);
+    const lastRow = o.sheet.getLastRow();
+    if (lastRow < 2) return { success: false, error: 'কোনো তথ্য নেই' };
+    const ids = o.sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    for (let i = 0; i < ids.length; i++) {
+      if (String(ids[i][0]) === String(id)) {
+        o.sheet.deleteRow(i + 2);
+        SpreadsheetApp.flush();
+        return { success: true, message: 'মুছে ফেলা হয়েছে' };
+      }
+    }
+    return { success: false, error: 'তথ্য খুঁজে পাওয়া যায়নি' };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+}
+
+
+// ================== পত্রিকা: মূল্য নির্ধারণ / শাখা ভিত্তিক ধার্য্য / পত্রিকা বিল ==================
+const PK_PRICE_HEADERS = ['আইডি', 'পত্রিকার নাম', 'মূল্য', 'তৈরির সময়', 'হালনাগাদের সময়'];
+const PK_DHAJJO_HEADERS = ['আইডি', 'সাল', 'ডাটা (JSON)', 'তৈরির সময়', 'হালনাগাদের সময়'];
+const PK_BILL_HEADERS = ['আইডি', 'মাস', 'সাল', 'সংখ্যা', 'ডাটা (JSON)', 'তৈরির সময়', 'হালনাগাদের সময়'];
+
+function pkSheet_(name, headers) { return getOrCreateSheet_(name, headers); }
+function pkRows_(sheet, ncols) {
+  const last = sheet.getLastRow();
+  return last < 2 ? [] : sheet.getRange(2, 1, last - 1, ncols).getValues().filter(function (r) { return r[0]; });
+}
+function pkNewId_(p) { return p + new Date().getTime() + Math.floor(Math.random() * 1000); }
+function pkDelete_(sheet, id) {
+  const last = sheet.getLastRow();
+  if (last < 2) return { success: false, error: 'কোনো তথ্য নেই' };
+  const ids = sheet.getRange(2, 1, last - 1, 1).getValues();
+  for (let i = 0; i < ids.length; i++) {
+    if (String(ids[i][0]) === String(id)) { sheet.deleteRow(i + 2); SpreadsheetApp.flush(); return { success: true, message: 'মুছে ফেলা হয়েছে' }; }
+  }
+  return { success: false, error: 'তথ্য খুঁজে পাওয়া যায়নি' };
+}
+
+// ---- মূল্য ----
+function getPatrikaPrices() {
+  try {
+    const rows = pkRows_(pkSheet_('PatrikaPrice', PK_PRICE_HEADERS), 3);
+    return { success: true, data: rows.map(function (r) { return { id: r[0], name: String(r[1]), price: parseFloat(r[2]) || 0 }; }) };
+  } catch (err) { return { success: false, error: err.message }; }
+}
+
+/** rows: [{name, price}] — নাম মিললে মূল্য হালনাগাদ, না মিললে নতুন। editId থাকলে সেই একটি সারি এডিট। */
+function savePatrikaPrices(rows, editId) {
+  try {
+    const sheet = pkSheet_('PatrikaPrice', PK_PRICE_HEADERS);
+    const cur = pkRows_(sheet, 3);
+    if (editId) {
+      const r = rows[0];
+      for (let i = 0; i < cur.length; i++) {
+        if (String(cur[i][0]) !== String(editId) && String(cur[i][1]).trim() === String(r.name).trim()) return { success: false, error: 'এই নামের পত্রিকা আগে থেকেই আছে' };
+      }
+      const last = sheet.getLastRow();
+      const ids = sheet.getRange(2, 1, last - 1, 1).getValues();
+      for (let i = 0; i < ids.length; i++) {
+        if (String(ids[i][0]) === String(editId)) {
+          sheet.getRange(i + 2, 2, 1, 2).setValues([[String(r.name).trim(), parseFloat(r.price) || 0]]);
+          sheet.getRange(i + 2, 5).setValue(new Date());
+          SpreadsheetApp.flush();
+          return { success: true, message: 'আপডেট করা হয়েছে' };
+        }
+      }
+      return { success: false, error: 'তথ্য খুঁজে পাওয়া যায়নি' };
+    }
+    rows.forEach(function (r) {
+      const name = String(r.name).trim();
+      const price = parseFloat(r.price) || 0;
+      const rowNo = pkFindRow_(sheet, name);
+      if (rowNo) {
+        sheet.getRange(rowNo, 3).setValue(price);
+        sheet.getRange(rowNo, 5).setValue(new Date());
+      } else {
+        sheet.appendRow([pkNewId_('PP'), name, price, new Date(), new Date()]);
+      }
+    });
+    SpreadsheetApp.flush();
+    return { success: true, message: 'মূল্য সংরক্ষণ করা হয়েছে' };
+  } catch (err) { return { success: false, error: err.message }; }
+}
+function pkFindRow_(sheet, name) {
+  const last = sheet.getLastRow();
+  if (last < 2) return 0;
+  const names = sheet.getRange(2, 2, last - 1, 1).getValues();
+  for (let i = 0; i < names.length; i++) if (String(names[i][0]).trim() === name) return i + 2;
+  return 0;
+}
+function deletePatrikaPrice(id) { try { return pkDelete_(pkSheet_('PatrikaPrice', PK_PRICE_HEADERS), id); } catch (err) { return { success: false, error: err.message }; } }
+
+// ---- শাখা ভিত্তিক ধার্য্য ----
+function getPatrikaDhajjoList() {
+  try {
+    const rows = pkRows_(pkSheet_('PatrikaDhajjo', PK_DHAJJO_HEADERS), 3);
+    const data = rows.map(function (r) {
+      let d = {}; try { d = JSON.parse(r[2] || '{}'); } catch (e) { d = {}; }
+      return { id: r[0], year: parseInt(r[1], 10) || r[1], data: d };
+    }).sort(function (a, b) { return (parseInt(b.year, 10) || 0) - (parseInt(a.year, 10) || 0); });
+    return { success: true, data: data };
+  } catch (err) { return { success: false, error: err.message }; }
+}
+function savePatrikaDhajjo(fd) {
+  try {
+    const year = parseInt(fd.year, 10);
+    if (!year) return { success: false, error: 'সাল দিন' };
+    const json = JSON.stringify(fd.data || {});
+    if (json.length > 49000) return { success: false, error: 'ডাটা অনেক বড় (সীমা ৪৯,০০০ অক্ষর)' };
+    const sheet = pkSheet_('PatrikaDhajjo', PK_DHAJJO_HEADERS);
+    const rows = pkRows_(sheet, 2);
+    for (let i = 0; i < rows.length; i++) {
+      if (parseInt(rows[i][1], 10) === year && String(rows[i][0]) !== String(fd.id || '')) return { success: false, error: year + ' সালের ধার্য্য আগে থেকেই আছে — এডিট করুন' };
+    }
+    if (fd.id) {
+      const last = sheet.getLastRow();
+      const ids = sheet.getRange(2, 1, last - 1, 1).getValues();
+      for (let i = 0; i < ids.length; i++) {
+        if (String(ids[i][0]) === String(fd.id)) {
+          sheet.getRange(i + 2, 2, 1, 2).setValues([[year, json]]);
+          sheet.getRange(i + 2, 5).setValue(new Date());
+          SpreadsheetApp.flush();
+          return { success: true, message: 'ধার্য্য আপডেট করা হয়েছে' };
+        }
+      }
+      return { success: false, error: 'তথ্য খুঁজে পাওয়া যায়নি' };
+    }
+    sheet.appendRow([pkNewId_('PD'), year, json, new Date(), new Date()]);
+    SpreadsheetApp.flush();
+    return { success: true, message: 'ধার্য্য সংরক্ষণ করা হয়েছে' };
+  } catch (err) { return { success: false, error: err.message }; }
+}
+function deletePatrikaDhajjo(id) { try { return pkDelete_(pkSheet_('PatrikaDhajjo', PK_DHAJJO_HEADERS), id); } catch (err) { return { success: false, error: err.message }; } }
+
+// ---- পত্রিকা বিল (সারি সংক্ষিপ্ত আকারে জমা: স্থান বাঁচাতে) ----
+function pkPackRows_(rows) {
+  return (rows || []).map(function (r) {
+    const x = {};
+    Object.keys(r.items || {}).forEach(function (n) { const it = r.items[n]; x[n] = [it.copies, it.price, it.amount]; });
+    return { i: r.id, n: r.name, t: r.total, p: r.paid, d: r.due, x: x };
+  });
+}
+function pkUnpackRows_(rows) {
+  return (rows || []).map(function (r) {
+    const items = {};
+    Object.keys(r.x || {}).forEach(function (n) { items[n] = { copies: r.x[n][0], price: r.x[n][1], amount: r.x[n][2] }; });
+    return { id: r.i, name: r.n, total: r.t, paid: r.p, due: r.d, items: items };
+  });
+}
+function getPatrikaBillList() {
+  try {
+    const rows = pkRows_(pkSheet_('PatrikaBill', PK_BILL_HEADERS), 5);
+    const data = rows.map(function (r) {
+      let d = {}; try { d = JSON.parse(r[4] || '{}'); } catch (e) { d = {}; }
+      return { id: r[0], month: String(r[1]), year: parseInt(r[2], 10) || r[2], count: parseFloat(r[3]) || 0, papers: d.papers || [], rows: pkUnpackRows_(d.rows) };
+    });
+    return { success: true, data: data };
+  } catch (err) { return { success: false, error: err.message }; }
+}
+function savePatrikaBill(fd) {
+  try {
+    const month = String(fd.month || '').trim(), year = parseInt(fd.year, 10);
+    if (!month || !year) return { success: false, error: 'মাস ও সাল দিন' };
+    const json = JSON.stringify({ papers: fd.papers || [], rows: pkPackRows_(fd.rows) });
+    if (json.length > 49000) return { success: false, error: 'ডাটা অনেক বড় (সীমা ৪৯,০০০ অক্ষর)' };
+    const sheet = pkSheet_('PatrikaBill', PK_BILL_HEADERS);
+    const rows = pkRows_(sheet, 3);
+    for (let i = 0; i < rows.length; i++) {
+      if (String(rows[i][1]) === month && parseInt(rows[i][2], 10) === year && String(rows[i][0]) !== String(fd.id || '')) return { success: false, error: 'এই মাসের বিল আগে থেকেই আছে — এডিট করুন' };
+    }
+    const count = parseFloat(fd.count) || 0;
+    if (fd.id) {
+      const last = sheet.getLastRow();
+      const ids = sheet.getRange(2, 1, last - 1, 1).getValues();
+      for (let i = 0; i < ids.length; i++) {
+        if (String(ids[i][0]) === String(fd.id)) {
+          const rng = sheet.getRange(i + 2, 2, 1, 4);
+          rng.setNumberFormat('@');
+          rng.setValues([[month, year, count, json]]);
+          sheet.getRange(i + 2, 7).setValue(new Date());
+          SpreadsheetApp.flush();
+          return { success: true, message: 'বিল আপডেট করা হয়েছে' };
+        }
+      }
+      return { success: false, error: 'তথ্য খুঁজে পাওয়া যায়নি' };
+    }
+    const row = sheet.getLastRow() + 1;
+    sheet.getRange(row, 2, 1, 4).setNumberFormat('@');
+    sheet.getRange(row, 1, 1, PK_BILL_HEADERS.length).setValues([[pkNewId_('PB'), month, year, count, json, new Date(), new Date()]]);
+    SpreadsheetApp.flush();
+    return { success: true, message: 'বিল সংরক্ষণ করা হয়েছে' };
+  } catch (err) { return { success: false, error: err.message }; }
+}
+function deletePatrikaBill(id) { try { return pkDelete_(pkSheet_('PatrikaBill', PK_BILL_HEADERS), id); } catch (err) { return { success: false, error: err.message }; } }
+
+
+// ---- পত্রিকা গ্রাহক লিস্ট ----
+const PK_SUB_HEADERS = ['আইডি', 'উপশাখা আইডি', 'উপশাখার নাম', 'নাম', 'মোবাইল নং', 'পত্রিকা', 'তৈরির সময়', 'হালনাগাদের সময়'];
+
+function getPatrikaSubscribers() {
+  try {
+    const rows = pkRows_(pkSheet_('PatrikaSubscriber', PK_SUB_HEADERS), 6);
+    return { success: true, data: rows.map(function (r) {
+      return { id: r[0], upId: String(r[1]), upName: String(r[2]), name: String(r[3]), mobile: String(r[4] == null ? '' : r[4]),
+        papers: String(r[5] || '').split('|').map(function (s) { return s.trim(); }).filter(Boolean) };
+    }) };
+  } catch (err) { return { success: false, error: err.message }; }
+}
+
+function savePatrikaSubscriber(fd) {
+  try {
+    if (!String(fd.upId || '').trim() || !String(fd.name || '').trim()) return { success: false, error: 'উপশাখা ও নাম দিন' };
+    const papers = (fd.papers || []).map(function (s) { return String(s).trim(); }).filter(Boolean);
+    if (!papers.length) return { success: false, error: 'অন্তত একটি পত্রিকা সিলেক্ট করুন' };
+    const sheet = pkSheet_('PatrikaSubscriber', PK_SUB_HEADERS);
+    const vals = [String(fd.upId), String(fd.upName || ''), String(fd.name).trim(), String(fd.mobile || '').trim(), papers.join('|')];
+    if (fd.id) {
+      const last = sheet.getLastRow();
+      const ids = last >= 2 ? sheet.getRange(2, 1, last - 1, 1).getValues() : [];
+      for (let i = 0; i < ids.length; i++) {
+        if (String(ids[i][0]) === String(fd.id)) {
+          const rng = sheet.getRange(i + 2, 2, 1, 5);
+          rng.setNumberFormat('@');
+          rng.setValues([vals]);
+          sheet.getRange(i + 2, 8).setValue(new Date());
+          SpreadsheetApp.flush();
+          return { success: true, message: 'গ্রাহকের তথ্য আপডেট করা হয়েছে' };
+        }
+      }
+      return { success: false, error: 'তথ্য খুঁজে পাওয়া যায়নি' };
+    }
+    const row = sheet.getLastRow() + 1;
+    sheet.getRange(row, 2, 1, 5).setNumberFormat('@');
+    sheet.getRange(row, 1, 1, PK_SUB_HEADERS.length).setValues([[pkNewId_('PS')].concat(vals, [new Date(), new Date()])]);
+    SpreadsheetApp.flush();
+    return { success: true, message: 'গ্রাহক সংরক্ষণ করা হয়েছে' };
+  } catch (err) { return { success: false, error: err.message }; }
+}
+
+function deletePatrikaSubscriber(id) { try { return pkDelete_(pkSheet_('PatrikaSubscriber', PK_SUB_HEADERS), id); } catch (err) { return { success: false, error: err.message }; } }
+
+
+/** একসাথে একাধিক রেকর্ড (যেমন মসজিদ তালিকার সংখ্যা অনুযায়ী সারি): common সব সারিতে প্রযোজ্য */
+function saveSocialBatch(kind, common, rows) {
+  try {
+    const o = socialSheet_(kind);
+    const out = [];
+    (rows || []).forEach(function (r, i) {
+      const fd = Object.assign({}, common, r);
+      for (let k = 0; k < o.sc.required.length; k++) {
+        if (!String(fd[o.sc.required[k]] || '').trim()) throw new Error('সারি ' + (i + 1) + ': প্রয়োজনীয় তথ্য দিন');
+      }
+      const vals = o.sc.keys.map(function (key) { return String(fd[key] == null ? '' : fd[key]).trim(); });
+      out.push([pkNewId_('SC') + i].concat(vals, [new Date(), new Date()]));
+    });
+    if (!out.length) return { success: false, error: 'কোনো তথ্য নেই' };
+    const start = o.sheet.getLastRow() + 1;
+    o.sheet.getRange(start, 2, out.length, o.n).setNumberFormat('@');
+    o.sheet.getRange(start, 1, out.length, o.n + 3).setValues(out);
+    SpreadsheetApp.flush();
+    return { success: true, message: out.length + 'টি তথ্য সংরক্ষণ করা হয়েছে' };
+  } catch (err) { return { success: false, error: err.message }; }
+}
