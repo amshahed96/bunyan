@@ -5627,7 +5627,7 @@ document.addEventListener('DOMContentLoaded', function () {
       icon: '🗳️', formBtn: '➕ প্রার্থী ফরম', saveLabel: 'প্রার্থী', printMode: 'candidate',
       fields: [
         { k: 'year', l: 'নির্বাচন সাল', list: true, req: true },
-        { k: 'union', l: 'উপশাখা', t: 'upselect', req: true }, { k: 'ward', l: 'ওয়ার্ড', list: true },
+        { k: 'union', l: 'ইউনিয়ন/ওয়ার্ড', list: true, req: true }, { k: 'ward', l: 'ওয়ার্ড', list: true },
         { k: 'post', l: 'প্রার্থী', t: 'select', opts: ['চেয়ারম্যান', 'মেম্বার', 'কাউন্সিলর'], req: true },
         { k: 'name', l: 'নাম', req: true },
         { k: 'mobile', l: 'মোবাইল নম্বর', t: 'tel' }, { k: 'profession', l: 'পেশা' },
@@ -5734,7 +5734,7 @@ document.addEventListener('DOMContentLoaded', function () {
   // মূল শাখার উপশাখাগুলো (অটো) থেকে সিলেক্ট; আগের ডাটার নাম তালিকায় না থাকলেও যোগ হয়
   function socFillUp_(kind, extra) {
     const p = SOC_CFG_[kind].prefix, sel = document.getElementById(p + '-f-union');
-    if (!sel) return;
+    if (!sel || sel.tagName !== 'SELECT') return;   // প্রার্থী ফরমে উপশাখা সরাসরি লেখা হয় (অটো নয়)
     const cur = extra || sel.value;
     const names = _upashakhaList.map(function (u) { return u.name; });
     if (cur && names.indexOf(cur) === -1) names.push(cur);
@@ -5766,7 +5766,7 @@ document.addEventListener('DOMContentLoaded', function () {
     cfg.fields.forEach(function (f) {
       const el = document.getElementById(p + '-f-' + f.k);
       if (f.t === 'checks') v[f.k] = Array.prototype.filter.call(el.querySelectorAll('input'), function (c) { return c.checked; }).map(function (c) { return c.value; }).join(', ');
-      else v[f.k] = (f.k === 'year') ? rpBn_(el.value.trim()) : el.value.trim();
+      else v[f.k] = (f.k === 'year' || (kind === 'candidate' && f.k === 'ward')) ? rpBn_(el.value.trim()) : el.value.trim();
     });
     return v;
   }
@@ -5794,9 +5794,14 @@ document.addEventListener('DOMContentLoaded', function () {
     const cfg = SOC_CFG_[kind], p = cfg.prefix, st = _soc_[kind];
     socFillUp_(kind);
     // ওয়ার্ড ও নির্বাচন সালের পরামর্শ তালিকা
-    ['ward', 'year'].forEach(function (k) {
+    ['ward', 'year', 'union'].forEach(function (k) {
       const dl = document.getElementById(p + '-dl-' + k);
-      if (dl) dl.innerHTML = socUniq_(st.list, k).map(function (v) { return '<option value="' + escapeHtml(v) + '"></option>'; }).join('');
+      let vals = socUniq_(st.list, k);
+      if (kind === 'candidate' && k === 'ward') {   // ১নং–৯নং সবসময় থাকবে, এর বাইরেরগুলো (যেমন ১০নং) সরাসরি লেখা যাবে
+        const fixed = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return toBnNumber(n) + 'নং'; });
+        vals = fixed.concat(vals.filter(function (v) { return fixed.indexOf(v) === -1; }));
+      }
+      if (dl) dl.innerHTML = vals.map(function (v) { return '<option value="' + escapeHtml(v) + '"></option>'; }).join('');
     });
     const q = document.getElementById(p + 'Search').value.trim().toLowerCase();
     const rows = st.list.filter(function (r) {
@@ -5934,7 +5939,7 @@ document.addEventListener('DOMContentLoaded', function () {
     ov.id = 'socModal'; ov.className = 'soc-modal';
     ov.innerHTML = '<div class="soc-box" style="width:min(96vw,760px)"><h3>🖨️ ' + escapeHtml(cfg.title) + ' প্রিন্ট</h3>' +
       '<div class="soc-grid"><div class="form-group"><label>নির্বাচন সাল</label><select id="cdfYear">' + opt(socUniq_(st.list, 'year'), 'সকল') + '</select></div>' +
-      '<div class="form-group"><label>' + escapeHtml(_upName_) + '</label><select id="cdfUnion">' + opt(socUniq_(st.list, 'union'), 'সকল') + '</select></div>' +
+      '<div class="form-group"><label>' + 'ইউনিয়ন/ওয়ার্ড' + '</label><select id="cdfUnion">' + opt(socUniq_(st.list, 'union'), 'সকল') + '</select></div>' +
       '<div class="form-group"><label>ওয়ার্ড</label><select id="cdfWard">' + opt(socUniq_(st.list, 'ward'), 'সকল') + '</select></div>' +
       '<div class="form-group"><label>প্রার্থী</label><select id="cdfPost">' + opt(postF.opts, 'সকল') + '</select></div></div>' +
       '<div id="cdfCount" style="margin:10px 0 4px;color:#555;font-size:13px"></div><div id="cdfPrev" class="list-scroll" style="max-height:42vh"></div>' +
@@ -5973,7 +5978,7 @@ document.addEventListener('DOMContentLoaded', function () {
       const rows = rowsNow(), cols = colsNow();
       if (!rows.length) { showToast('এই নির্বাচনে কোনো তথ্য নেই', 'error'); return; }
       const y = $('cdfYear').value, u = $('cdfUnion').value, w = $('cdfWard').value, pst = $('cdfPost').value;
-      const meta = [y ? 'নির্বাচন সাল: ' + y : '', u ? _upName_ + ': ' + u : '', w ? 'ওয়ার্ড: ' + w : '', pst ? 'প্রার্থী: ' + pst : ''].filter(Boolean).join(' | ');
+      const meta = [y ? 'নির্বাচন সাল: ' + y : '', u ? 'ইউনিয়ন/ওয়ার্ড: ' + u : '', w ? 'ওয়ার্ড: ' + w : '', pst ? 'প্রার্থী: ' + pst : ''].filter(Boolean).join(' | ');
       close();
       printOfficialList_(cfg.printTitle, meta, ['ক্রম'].concat(cols.map(function (f) { return f.h || f.l; })),
         rows.map(function (r, i) { return [toBnNumber(i + 1)].concat(cols.map(function (f) { return r[f.k] || '—'; })); }), 'মোট: ' + toBnNumber(rows.length) + ' জন');
