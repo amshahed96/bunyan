@@ -157,6 +157,7 @@ document.addEventListener('DOMContentLoaded', function () {
       { toggle: document.getElementById('baitulmalToggle'), submenu: document.getElementById('baitulmalSubmenu') },
       { toggle: document.getElementById('zakatToggle'), submenu: document.getElementById('zakatSubmenu') },
       { toggle: document.getElementById('prakashonaToggle'), submenu: document.getElementById('prakashonaSubmenu') },
+      { toggle: document.getElementById('electionToggle'), submenu: document.getElementById('electionSubmenu') },
       { toggle: document.getElementById('patrikaToggle'), submenu: document.getElementById('patrikaSubmenu') },
       { toggle: document.getElementById('socialToggle'), submenu: document.getElementById('socialSubmenu') },
       { toggle: document.getElementById('branchExtraToggle'), submenu: document.getElementById('branchExtraSubmenu') }
@@ -328,6 +329,7 @@ document.addEventListener('DOMContentLoaded', function () {
     subupFormCard: 'subupListCard',
     plnFormCard: 'plnListCard',
     rpFormCard: 'rpListCard',
+    cdFormCard: 'cdListCard',
     pkpFormCard: 'pkpListCard',
     pkdFormCard: 'pkdListCard',
     pkbFormCard: 'pkbListCard',
@@ -366,6 +368,7 @@ document.addEventListener('DOMContentLoaded', function () {
     'sticker': [['stkFormToggleBtn', 'stkFormCard']],
     'porikolpona': [['plnFormToggleBtn', 'plnFormCard']],
     'monthly-report': [['rpFormToggleBtn', 'rpFormCard']],
+    'election-candidate': [['cdFormToggleBtn', 'cdFormCard']],
     'patrika-price': [['pkpFormToggleBtn', 'pkpFormCard']],
     'patrika-dhajjo': [['pkdFormToggleBtn', 'pkdFormCard']],
     'patrika-bill': [['pkbFormToggleBtn', 'pkbFormCard']],
@@ -452,6 +455,7 @@ document.addEventListener('DOMContentLoaded', function () {
       'manobik-sohayota': function () { _txnEnter_('ms'); },
       'sticker': function () { if (_stkApi_) { _stkApi_.reset(); _stkApi_.load(); } },
       'monthly-report': function () { rpReset_(); rpLoadList_(); },
+      'election-candidate': function () { socReset_('candidate'); socLoad_('candidate'); },
       'patrika-price': function () { pkLoadAll_(function () { pkpReset_(); pkpRenderList_(); }); },
       'patrika-dhajjo': function () { pkLoadAll_(function () { pkdReset_(); pkdRenderList_(); }); },
       'patrika-subscriber': function () { pkLoadAll_(function () { pkgReset_(); pkgRenderList_(); }, true); },
@@ -5617,9 +5621,21 @@ document.addEventListener('DOMContentLoaded', function () {
         { k: 'classes', l: 'ক্লাস', t: 'select', opts: SOC_CLASSES_ },
         { k: 'headName', l: 'প্রধানের নাম' }, { k: 'headMobile', l: 'মোবাইল নং', h: 'প্রধানের মোবাইল', t: 'tel' }
       ]
+    },
+    candidate: {
+      prefix: 'cd', page: 'election-candidate', title: 'প্রার্থী তালিকা', formTitle: 'প্রার্থী তালিকা ফরম', listTitle: 'প্রার্থী তালিকা', printTitle: 'প্রার্থী তালিকা', rowTitle: 'প্রার্থী',
+      icon: '🗳️', formBtn: '➕ প্রার্থী ফরম', saveLabel: 'প্রার্থী', printMode: 'candidate',
+      fields: [
+        { k: 'year', l: 'নির্বাচন সাল', list: true, req: true },
+        { k: 'union', l: 'উপশাখা', t: 'upselect', req: true }, { k: 'ward', l: 'ওয়ার্ড', list: true },
+        { k: 'post', l: 'প্রার্থী', t: 'select', opts: ['চেয়ারম্যান', 'মেম্বার', 'কাউন্সিলর'], req: true },
+        { k: 'name', l: 'নাম', req: true },
+        { k: 'mobile', l: 'মোবাইল নম্বর', t: 'tel' }, { k: 'profession', l: 'পেশা' },
+        { k: 'address', l: 'ঠিকানা', full: true }
+      ]
     }
   };
-  const _soc_ = { mosque: { list: [], editId: '', rows: [{}] }, institution: { list: [], editId: '', rows: [] } };
+  const _soc_ = { mosque: { list: [], editId: '', rows: [{}] }, institution: { list: [], editId: '', rows: [] }, candidate: { list: [], editId: '', rows: [] } };
 
   function socInjectCss_() {
     if (document.getElementById('socCss')) return;
@@ -5750,7 +5766,7 @@ document.addEventListener('DOMContentLoaded', function () {
     cfg.fields.forEach(function (f) {
       const el = document.getElementById(p + '-f-' + f.k);
       if (f.t === 'checks') v[f.k] = Array.prototype.filter.call(el.querySelectorAll('input'), function (c) { return c.checked; }).map(function (c) { return c.value; }).join(', ');
-      else v[f.k] = el.value.trim();
+      else v[f.k] = (f.k === 'year') ? rpBn_(el.value.trim()) : el.value.trim();
     });
     return v;
   }
@@ -5777,8 +5793,8 @@ document.addEventListener('DOMContentLoaded', function () {
   function socRender_(kind) {
     const cfg = SOC_CFG_[kind], p = cfg.prefix, st = _soc_[kind];
     socFillUp_(kind);
-    // ওয়ার্ডের পরামর্শ তালিকা
-    ['ward'].forEach(function (k) {
+    // ওয়ার্ড ও নির্বাচন সালের পরামর্শ তালিকা
+    ['ward', 'year'].forEach(function (k) {
       const dl = document.getElementById(p + '-dl-' + k);
       if (dl) dl.innerHTML = socUniq_(st.list, k).map(function (v) { return '<option value="' + escapeHtml(v) + '"></option>'; }).join('');
     });
@@ -5907,8 +5923,67 @@ document.addEventListener('DOMContentLoaded', function () {
       cfg.fields.map(function (f) { return [f.l === 'মোবাইল নং' ? f.h : f.l, r[f.k] || '—']; }), '');
   }
 
+  // প্রার্থী তালিকা প্রিন্ট পপআপ: উপশাখা (ইউনিয়ন/ওয়ার্ড), ওয়ার্ড ও প্রার্থীর পদ বাছলে তালিকা দেখায়, সেখান থেকে প্রিন্ট
+  function socOpenPrintCandidate_(kind) {
+    const cfg = SOC_CFG_[kind], st = _soc_[kind];
+    if (!st.list.length) { showToast('প্রিন্ট করার মতো কোনো তথ্য নেই', 'error'); return; }
+    const old = document.getElementById('socModal'); if (old) old.remove();
+    const opt = function (arr, first) { return '<option value="">' + first + '</option>' + arr.map(function (o) { return '<option value="' + escapeHtml(o) + '">' + escapeHtml(o) + '</option>'; }).join(''); };
+    const postF = cfg.fields.filter(function (f) { return f.k === 'post'; })[0];
+    const ov = document.createElement('div');
+    ov.id = 'socModal'; ov.className = 'soc-modal';
+    ov.innerHTML = '<div class="soc-box" style="width:min(96vw,760px)"><h3>🖨️ ' + escapeHtml(cfg.title) + ' প্রিন্ট</h3>' +
+      '<div class="soc-grid"><div class="form-group"><label>নির্বাচন সাল</label><select id="cdfYear">' + opt(socUniq_(st.list, 'year'), 'সকল') + '</select></div>' +
+      '<div class="form-group"><label>' + escapeHtml(_upName_) + '</label><select id="cdfUnion">' + opt(socUniq_(st.list, 'union'), 'সকল') + '</select></div>' +
+      '<div class="form-group"><label>ওয়ার্ড</label><select id="cdfWard">' + opt(socUniq_(st.list, 'ward'), 'সকল') + '</select></div>' +
+      '<div class="form-group"><label>প্রার্থী</label><select id="cdfPost">' + opt(postF.opts, 'সকল') + '</select></div></div>' +
+      '<div id="cdfCount" style="margin:10px 0 4px;color:#555;font-size:13px"></div><div id="cdfPrev" class="list-scroll" style="max-height:42vh"></div>' +
+      '<div class="soc-actions"><button type="button" class="btn btn-primary" id="cdfDoPrint">🖨️ প্রিন্ট</button><button type="button" class="btn btn-secondary" id="cdfClose">✖ বন্ধ</button></div></div>';
+    document.body.appendChild(ov);
+    const $ = function (id) { return document.getElementById(id); };
+    const rowsNow = function () {
+      const y = $('cdfYear').value, u = $('cdfUnion').value, w = $('cdfWard').value, pst = $('cdfPost').value;
+      return st.list.filter(function (r) { return (!y || r.year === y) && (!u || r.union === u) && (!w || r.ward === w) && (!pst || r.post === pst); });
+    };
+    const colsNow = function () {
+      const y = $('cdfYear').value, u = $('cdfUnion').value, w = $('cdfWard').value;
+      return cfg.fields.filter(function (f) { return !(y && f.k === 'year') && !(u && f.k === 'union') && !(w && f.k === 'ward'); });
+    };
+    const render = function () {
+      const rows = rowsNow(), cols = colsNow();
+      $('cdfCount').textContent = rows.length ? 'মোট ' + toBnNumber(rows.length) + ' জন' : '';
+      $('cdfPrev').innerHTML = rows.length
+        ? '<table class="dhajjo-table"><thead><tr><th>ক্রম</th>' + cols.map(function (f) { return '<th>' + escapeHtml(f.h || f.l) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+          rows.map(function (r, i) { return '<tr><td>' + toBnNumber(i + 1) + '</td>' + cols.map(function (f) { return '<td>' + escapeHtml(r[f.k] || '—') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>'
+        : '<div class="no-result">এই নির্বাচনে কোনো তথ্য নেই</div>';
+    };
+    $('cdfUnion').addEventListener('change', function () {
+      const u = this.value;
+      const wards = socUniq_(u ? st.list.filter(function (r) { return r.union === u; }) : st.list, 'ward');
+      $('cdfWard').innerHTML = opt(wards, 'সকল');
+      render();
+    });
+    $('cdfWard').addEventListener('change', render);
+    $('cdfYear').addEventListener('change', render);
+    $('cdfPost').addEventListener('change', render);
+    const close = function () { ov.remove(); };
+    $('cdfClose').addEventListener('click', close);
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    $('cdfDoPrint').addEventListener('click', function () {
+      const rows = rowsNow(), cols = colsNow();
+      if (!rows.length) { showToast('এই নির্বাচনে কোনো তথ্য নেই', 'error'); return; }
+      const y = $('cdfYear').value, u = $('cdfUnion').value, w = $('cdfWard').value, pst = $('cdfPost').value;
+      const meta = [y ? 'নির্বাচন সাল: ' + y : '', u ? _upName_ + ': ' + u : '', w ? 'ওয়ার্ড: ' + w : '', pst ? 'প্রার্থী: ' + pst : ''].filter(Boolean).join(' | ');
+      close();
+      printOfficialList_(cfg.printTitle, meta, ['ক্রম'].concat(cols.map(function (f) { return f.h || f.l; })),
+        rows.map(function (r, i) { return [toBnNumber(i + 1)].concat(cols.map(function (f) { return r[f.k] || '—'; })); }), 'মোট: ' + toBnNumber(rows.length) + ' জন');
+    });
+    render();
+  }
+
   // প্রিন্ট পপআপ: ইউনিয়ন ভিত্তিক / ওয়ার্ড ভিত্তিক (প্রতিষ্ঠানে প্রতিষ্ঠান, ধরন ও ক্লাস ফিল্টারসহ)
   function socOpenPrint_(kind) {
+    if (SOC_CFG_[kind].printMode === 'candidate') { socOpenPrintCandidate_(kind); return; }
     const cfg = SOC_CFG_[kind], st = _soc_[kind];
     if (!st.list.length) { showToast('প্রিন্ট করার মতো কোনো তথ্য নেই', 'error'); return; }
     const old = document.getElementById('socModal'); if (old) old.remove();

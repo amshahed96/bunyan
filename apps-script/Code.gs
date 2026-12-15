@@ -3739,6 +3739,12 @@ function getReportMemberStats(year, month) {
 
 // ================== সামাজিক প্রতিষ্ঠান: মসজিদ মিশন ও প্রতিষ্ঠান ==================
 const SOCIAL_SCHEMAS_ = {
+  candidate: {
+    sheet: 'ElectionCandidate',
+    keys: ['union', 'ward', 'post', 'name', 'mobile', 'profession', 'address', 'year'],
+    labels: ['উপশাখা', 'ওয়ার্ড', 'প্রার্থী', 'নাম', 'মোবাইল নম্বর', 'পেশা', 'ঠিকানা', 'নির্বাচন সাল'],
+    required: ['union', 'post', 'name', 'year']
+  },
   mosque: {
     sheet: 'MosqueMission',
     keys: ['union', 'ward', 'area', 'name', 'presidentName', 'presidentMobile', 'imamName', 'imamMobile'],
@@ -3757,7 +3763,13 @@ function socialSheet_(kind) {
   const sc = SOCIAL_SCHEMAS_[kind];
   if (!sc) throw new Error('অজানা ধরন');
   const headers = ['আইডি'].concat(sc.labels, ['তৈরির সময়', 'হালনাগাদের সময়']);
-  return { sc: sc, sheet: getOrCreateSheet_(sc.sheet, headers), n: sc.keys.length };
+  const sheet = getOrCreateSheet_(sc.sheet, headers);
+  // প্রার্থী শীট: "নির্বাচন সাল" কলাম যুক্ত হওয়ার আগে তৈরি পুরনো শীটকে একবার নতুন কাঠামোয় আনা
+  if (kind === 'candidate' && sheet.getRange(1, 9).getValue() === 'তৈরির সময়') {
+    sheet.insertColumnBefore(9);
+    sheet.getRange(1, 9).setValue('নির্বাচন সাল');
+  }
+  return { sc: sc, sheet: sheet, n: sc.keys.length };
 }
 
 function getSocialList(kind) {
