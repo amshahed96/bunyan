@@ -5772,15 +5772,18 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   function socLoad_(kind) {
-    const p = SOC_CFG_[kind].prefix;
+    const p = SOC_CFG_[kind].prefix, st = _soc_[kind];
     const box = document.getElementById(p + 'List');
-    box.innerHTML = '<div class="no-result">লোড হচ্ছে...</div>';
+    if (st.loaded) socRender_(kind);   // আগের তালিকা সাথে সাথে দেখায়, পেছনে নতুন তথ্য আনে
+    else box.innerHTML = '<div class="no-result">লোড হচ্ছে...</div>';
+    const seq = st.seq = (st.seq || 0) + 1;
     google.script.run
       .withSuccessHandler(function (res) {
-        _soc_[kind].list = (res && res.success && res.data) ? res.data : [];
-        socRender_(kind);
+        if (seq !== st.seq) return;   // এর মধ্যে সংরক্ষণ/ডিলেট হলে পুরনো উত্তর বাদ
+        if (res && res.success && res.data) { st.list = res.data; st.loaded = true; socRender_(kind); }
+        else if (!st.loaded) { st.list = []; socRender_(kind); }
       })
-      .withFailureHandler(function () { box.innerHTML = '<div class="no-result">লোড করতে সমস্যা হয়েছে</div>'; })
+      .withFailureHandler(function () { if (!st.loaded) box.innerHTML = '<div class="no-result">লোড করতে সমস্যা হয়েছে</div>'; })
       .getSocialList(kind);
   }
 
@@ -5811,9 +5814,10 @@ document.addEventListener('DOMContentLoaded', function () {
     const box = document.getElementById(p + 'List');
     document.getElementById(p + 'Count').textContent = rows.length ? '(মোট ' + toBnNumber(rows.length) + 'টি)' : '';
     if (!rows.length) { box.innerHTML = '<div class="no-result">কোনো তথ্য নেই</div>'; return; }
-    let html = '<table class="dhajjo-table"><thead><tr><th>ক্রম</th>' + cfg.fields.map(function (f) { return '<th>' + escapeHtml(f.h || f.l) + '</th>'; }).join('') + '<th>অ্যাকশন</th></tr></thead><tbody>';
+    const showNo = kind !== 'candidate';   // প্রার্থী তালিকায় ক্রম কলাম নেই
+    let html = '<table class="dhajjo-table"><thead><tr>' + (showNo ? '<th>ক্রম</th>' : '') + cfg.fields.map(function (f) { return '<th>' + escapeHtml(f.h || f.l) + '</th>'; }).join('') + '<th>অ্যাকশন</th></tr></thead><tbody>';
     rows.forEach(function (r, i) {
-      html += '<tr><td>' + toBnNumber(i + 1) + '</td>' + cfg.fields.map(function (f) { return '<td>' + escapeHtml(r[f.k] || '—') + '</td>'; }).join('') +
+      html += '<tr' + (r._pending ? ' style="opacity:.55"' : '') + '>' + (showNo ? '<td>' + toBnNumber(i + 1) + '</td>' : '') + cfg.fields.map(function (f) { return '<td>' + escapeHtml(r[f.k] || '—') + '</td>'; }).join('') +
         '<td style="white-space:nowrap"><button type="button" class="icon-btn" data-act="edit" data-idx="' + i + '" title="এডিট" aria-label="এডিট">✏️</button> ' +
         '<button type="button" class="icon-btn" data-act="print" data-idx="' + i + '" title="প্রিন্ট" aria-label="প্রিন্ট">🖨️</button> ' +
         '<button type="button" class="icon-btn" data-act="delete" data-idx="' + i + '" title="ডিলেট" aria-label="ডিলেট">🗑️</button></td></tr>';
@@ -5864,6 +5868,7 @@ document.addEventListener('DOMContentLoaded', function () {
       const f = cfg.fields[i];
       if (f.req && !v[f.k]) { showToast('অনুগ্রহ করে "' + f.l + '" দিন', 'error'); return; }
     }
+    if (kind === 'candidate') { socSaveFast_(kind, v); return; }
     const btn = document.getElementById(p + 'SaveBtn');
     btn.disabled = true;
     google.script.run
@@ -5880,7 +5885,47 @@ document.addEventListener('DOMContentLoaded', function () {
       .saveSocial(kind, Object.assign({ id: st.editId }, v));
   }
 
+  // দ্রুত সংরক্ষণ (প্রার্থী ফরম): তালিকায় সাথে সাথে দেখায়, ফরম বন্ধ করে; সার্ভারে সংরক্ষণ পেছনে চলে।
+  // সার্ভার ব্যর্থ হলে আগের অবস্থায় ফিরে ফরমে তথ্য আবার বসিয়ে দেয়।
+  function socSaveFast_(kind, v) {
+    const cfg = SOC_CFG_[kind], p = cfg.prefix, st = _soc_[kind];
+    const editing = st.editId;
+    const oldRow = editing ? st.list.filter(function (r) { return r.id === editing; })[0] : null;
+    if (editing && !oldRow) { showToast('তথ্য খুঁজে পাওয়া যায়নি, তালিকা রিফ্রেশ করুন', 'error'); return; }
+    const newRow = Object.assign({ id: editing || ('tmp' + Date.now()), _pending: true }, v);
+    if (oldRow) st.list[st.list.indexOf(oldRow)] = newRow; else st.list.push(newRow);
+    st.seq = (st.seq || 0) + 1;
+    st.loaded = true;
+    socReset_(kind);
+    setFormCardOpen_(p + 'FormCard', p + 'FormToggleBtn', false, false);
+    socRender_(kind);
+    showToast('সংরক্ষণ হচ্ছে...', 'success');
+    const rollback = function (msg) {
+      const i = st.list.indexOf(newRow);
+      if (i !== -1) { if (oldRow) st.list[i] = oldRow; else st.list.splice(i, 1); }
+      socRender_(kind);
+      showToast('সংরক্ষণ হয়নি: ' + msg + ' — আবার চেষ্টা করুন', 'error');
+      const card = document.getElementById(p + 'FormCard');
+      if (card && card.style.display === 'none') {   // ফরম বন্ধ থাকলে তথ্যসহ আবার খুলে দেয়
+        socEdit_(kind, Object.assign({ id: editing }, v));
+        if (!editing) { st.editId = ''; document.getElementById(p + 'SaveBtn').textContent = '💾 সংরক্ষণ'; }
+      }
+    };
+    google.script.run
+      .withSuccessHandler(function (res) {
+        if (res && res.success) {
+          newRow._pending = false;
+          if (!editing) newRow.id = res.id;
+          socRender_(kind);
+          showToast(res.message, 'success');
+        } else rollback((res && res.error) || 'অজানা সমস্যা');
+      })
+      .withFailureHandler(function (err) { rollback(err && err.message ? err.message : 'সংযোগ সমস্যা'); })
+      .saveSocial(kind, Object.assign({ id: editing }, v));
+  }
+
   function socEdit_(kind, r) {
+    if (r._pending) { showToast('সংরক্ষণ চলছে, একটু অপেক্ষা করুন', 'error'); return; }
     const cfg = SOC_CFG_[kind], p = cfg.prefix;
     socReset_(kind);
     _soc_[kind].editId = r.id;
@@ -5911,13 +5956,25 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   function socDelete_(kind, r) {
+    if (r._pending) { showToast('সংরক্ষণ চলছে, একটু অপেক্ষা করুন', 'error'); return; }
     if (!confirm('আপনি কি নিশ্চিত "' + (r.name || '') + '" মুছে ফেলতে চান?')) return;
+    const st = _soc_[kind], idx = st.list.indexOf(r);
+    if (idx === -1) return;
+    st.list.splice(idx, 1);          // সাথে সাথে তালিকা থেকে সরায়, সার্ভারে পেছনে মোছে
+    st.seq = (st.seq || 0) + 1;
+    if (st.editId === r.id) socReset_(kind);
+    socRender_(kind);
+    const restore = function (msg) {
+      st.list.splice(Math.min(idx, st.list.length), 0, r);
+      socRender_(kind);
+      showToast('সমস্যা হয়েছে: ' + msg, 'error');
+    };
     google.script.run
       .withSuccessHandler(function (res) {
-        if (res.success) { showToast(res.message, 'success'); if (_soc_[kind].editId === r.id) socReset_(kind); socLoad_(kind); }
-        else showToast('সমস্যা হয়েছে: ' + res.error, 'error');
+        if (res && res.success) showToast(res.message, 'success');
+        else restore((res && res.error) || 'অজানা সমস্যা');
       })
-      .withFailureHandler(function (err) { showToast('সমস্যা হয়েছে: ' + err.message, 'error'); })
+      .withFailureHandler(function (err) { restore(err && err.message ? err.message : 'সংযোগ সমস্যা'); })
       .deleteSocial(kind, r.id);
   }
 

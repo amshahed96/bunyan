@@ -3765,9 +3765,16 @@ function socialSheet_(kind) {
   const headers = ['আইডি'].concat(sc.labels, ['তৈরির সময়', 'হালনাগাদের সময়']);
   const sheet = getOrCreateSheet_(sc.sheet, headers);
   // প্রার্থী শীট: "নির্বাচন সাল" কলাম যুক্ত হওয়ার আগে তৈরি পুরনো শীটকে একবার নতুন কাঠামোয় আনা
-  if (kind === 'candidate' && sheet.getRange(1, 9).getValue() === 'তৈরির সময়') {
-    sheet.insertColumnBefore(9);
-    sheet.getRange(1, 9).setValue('নির্বাচন সাল');
+  // (একবার হয়ে গেলে ক্যাশে চিহ্ন রাখা হয়, যাতে প্রতিবার শীট পড়তে না হয়)
+  if (kind === 'candidate') {
+    const cache = CacheService.getScriptCache();
+    if (!cache.get('socCandidateYearCol')) {
+      if (sheet.getRange(1, 9).getValue() === 'তৈরির সময়') {
+        sheet.insertColumnBefore(9);
+        sheet.getRange(1, 9).setValue('নির্বাচন সাল');
+      }
+      cache.put('socCandidateYearCol', '1', 21600);
+    }
   }
   return { sc: sc, sheet: sheet, n: sc.keys.length };
 }
@@ -3805,7 +3812,6 @@ function saveSocial(kind, fd) {
           rng.setNumberFormat('@');
           rng.setValues([vals]);
           o.sheet.getRange(i + 2, 3 + o.n).setValue(new Date());
-          SpreadsheetApp.flush();
           return { success: true, message: 'তথ্য আপডেট করা হয়েছে', id: fd.id };
         }
       }
@@ -3815,7 +3821,6 @@ function saveSocial(kind, fd) {
     const row = lastRow + 1;
     o.sheet.getRange(row, 2, 1, o.n).setNumberFormat('@');
     o.sheet.getRange(row, 1, 1, o.n + 3).setValues([[newId].concat(vals, [new Date(), new Date()])]);
-    SpreadsheetApp.flush();
     return { success: true, message: 'নতুন তথ্য সংরক্ষণ করা হয়েছে', id: newId };
   } catch (err) {
     return { success: false, error: err.message };
@@ -3831,7 +3836,6 @@ function deleteSocial(kind, id) {
     for (let i = 0; i < ids.length; i++) {
       if (String(ids[i][0]) === String(id)) {
         o.sheet.deleteRow(i + 2);
-        SpreadsheetApp.flush();
         return { success: true, message: 'মুছে ফেলা হয়েছে' };
       }
     }
